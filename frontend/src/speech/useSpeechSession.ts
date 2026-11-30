@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { SpeechEvent, SpeechLanguage, SpeechProvider, SpeechSession } from './provider'
+import { acquireMicrophone } from './microphoneLease'
 
 type Status = 'Ready' | 'Starting' | 'Listening' | 'Stopping' | 'Stopped' | 'Ended' | 'Error'
 
@@ -10,6 +11,7 @@ export function useSpeechSession(provider: SpeechProvider, language: SpeechLangu
   const [error, setError] = useState('')
   const [microphoneActive, setMicrophoneActive] = useState(false)
   const current = useRef<SpeechSession | null>(null)
+  const lease = useRef<AbortController | null>(null)
   const hasFinal = useRef(false)
   const stopRequested = useRef(false)
 
@@ -20,11 +22,17 @@ export function useSpeechSession(provider: SpeechProvider, language: SpeechLangu
     hasFinal.current = false
   }
 
+  function releaseLease() {
+    lease.current?.abort()
+    lease.current = null
+  }
+
   useEffect(() => {
     function release() {
       const session = current.current
       current.current = null
       session?.abort()
+      releaseLease()
     }
     function leavePage() {
       release()
@@ -41,7 +49,9 @@ export function useSpeechSession(provider: SpeechProvider, language: SpeechLangu
   }, [])
 
   function start() {
-    if (current.current || provider.unavailableReason) return
+    if (lease.current || provider.unavailableReason) return
+    const controller = new AbortController()
+    lease.current = controller
     clear()
     setStatus('Starting')
     stopRequested.current = false
@@ -67,6 +77,7 @@ export function useSpeechSession(provider: SpeechProvider, language: SpeechLangu
         case 'error':
         case 'ended':
           current.current = null
+          releaseLease()
           setMicrophoneActive(false)
           setInterim('')
           if (event.type === 'error') {
@@ -81,20 +92,37 @@ export function useSpeechSession(provider: SpeechProvider, language: SpeechLangu
     }
 
     let session: SpeechSession | undefined
-    try {
-      session = provider.createSession(language, receive)
-      current.current = session
-      session.start()
-    } catch {
-      current.current = null
-      session?.abort()
+    function fail(code: string) {
+      releaseLease()
       setStatus('Error')
-      setError('start-failed')
+      setError(code)
     }
+    function open() {
+      if (controller.signal.aborted) return
+      try {
+        session = provider.createSession(language, receive)
+        current.current = session
+        session.start()
+      } catch {
+        current.current = null
+        session?.abort()
+        fail('start-failed')
+      }
+    }
+    const pending = acquireMicrophone(controller.signal)
+    if (!pending) open()
+    else void pending.then(open, () => {
+      if (!controller.signal.aborted) fail('microphone-busy')
+    })
   }
 
   function stop() {
-    if (!current.current || stopRequested.current) return
+    if (!lease.current || stopRequested.current) return
+    if (!current.current) {
+      releaseLease()
+      setStatus('Stopped')
+      return
+    }
     stopRequested.current = true
     setStatus('Stopping')
     current.current.stop()

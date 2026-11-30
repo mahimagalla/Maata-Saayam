@@ -51,6 +51,7 @@ class Alert:
     explanation: str
     state: AlertState
     acknowledged_at: str | None = None
+    completed: bool = False
 
 
 @dataclass
@@ -73,7 +74,7 @@ class FamilyStore(Protocol):
     def invite_pair(self, code: str) -> Pair: ...
     def pair_elder(self, code: str, name: str, phone: str | None, expected_pair_id: str) -> tuple[Pair, str]: ...
     def revoke(self, pair: Pair) -> None: ...
-    def publish(self, pair: Pair, alert_id: str, category: Threat, state: AlertState) -> None: ...
+    def publish(self, pair: Pair, alert_id: str, category: Threat, state: AlertState, completed: bool = False) -> None: ...
     def acknowledge(self, pair: Pair, alert_id: str, state: AlertState) -> None: ...
 
 
@@ -168,13 +169,14 @@ class MemoryFamilyStore:
         self.pairs.pop(pair.id, None)
         self.devices = {key: value for key, value in self.devices.items() if value[0] != pair.id}
 
-    def publish(self, pair: Pair, alert_id: str, category: Threat, state: AlertState):
+    def publish(self, pair: Pair, alert_id: str, category: Threat, state: AlertState, completed: bool = False):
         if pair.elder_name is None:
             raise PairingError(409, "not_paired")
         if alert_id in pair.retired_ids:
             raise PairingError(409, "retired_alert")
         alert = pair.alerts.get(alert_id)
         if alert:
+            alert.completed |= completed
             if ORDER[state] <= ORDER[alert.state]:
                 return
             alert.state, alert.category = state, category
@@ -188,7 +190,7 @@ class MemoryFamilyStore:
             if len(pair.retired_ids) > 256:
                 del pair.retired_ids[next(iter(pair.retired_ids))]
             pair.alerts[alert_id] = Alert(alert_id, iso(self.clock()), pair.elder_name,
-                                          category, EXPLANATIONS[category], state)
+                                          category, EXPLANATIONS[category], state, completed=completed)
 
     def acknowledge(self, pair: Pair, alert_id: str, state: AlertState):
         alert = pair.alerts.get(alert_id)

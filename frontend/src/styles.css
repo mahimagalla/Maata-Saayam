@@ -80,6 +80,12 @@ h1, h2, h3 { text-wrap: balance; }
 .demo-family-alert { border-inline-start: 3px solid #922b31; padding-inline-start: .75rem; }
 .recovery-page :is(header p, section p, li) { font-size: clamp(1.35rem, 4vw, 1.75rem); }
 .recovery-page :is(p, li, a, button) { overflow-wrap: anywhere; }
+.elder-settings { font-size: 1.75rem; line-height: 1.5; }
+.elder-settings :is(h2, p, button, a, input, textarea, legend, .status-pill) { font-size: inherit; }
+.elder-settings :is(button, a) { min-height: 3rem; max-width: 100%; white-space: normal; }
+.elder-settings .wordmark { display: none; }
+.elder-settings .btn-primary { min-height: 4rem; }
+.elder-settings .btn:disabled { opacity: 1; background: #eee8dd; color: #52625a; }
 input[type="radio"], input[type="checkbox"] { accent-color: #153f3a; }
 
 :focus-visible {
@@ -97,6 +103,7 @@ input[type="radio"], input[type="checkbox"] { accent-color: #153f3a; }
 
 @media (max-width: 50rem) {
   .demo-workspace { grid-template-columns: minmax(0, 1fr); }
+  .demo-workspace > [aria-labelledby="demo-guardian"] { grid-row: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {

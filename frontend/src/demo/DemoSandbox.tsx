@@ -92,7 +92,7 @@ export function DemoSandbox() {
     onDismiss={() => reset()} />
 
   const audible = stage === 'warning' || stage === 'rescue'
-  const tone = stage === 'rescue' ? 'critical' : stage === 'warning' || stage === 'caution' ? 'caution' : 'safe'
+  const tone = stage === 'rescue' || stage === 'warning' ? 'critical' : stage === 'caution' ? 'caution' : 'safe'
 
   return <main className="page page-wide demo-page space-y-5" lang="en">
     <ScreenNav lang="en" label="Back to Maata-Saayam" />

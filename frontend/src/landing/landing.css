@@ -147,8 +147,8 @@ html:has(.stitch-home) { scroll-behavior: smooth; }
   .stitch-hero-copy { border-radius: 1rem; padding: clamp(.85rem, 5vw, 1.5rem); }
   .stitch-hero-copy > p:not(.stitch-kicker, .stitch-health) { font-size: .95rem; }
   .stitch-meta { display: none; }
-  .stitch-home h1 { font-size: clamp(1.65rem, 6.95vw, 2.55rem); }
-  .stitch-hero-art { aspect-ratio: 4 / 3; border-radius: 1rem; }
+  .stitch-home h1 { font-size: clamp(1.75rem, 6.95vw, 2.55rem); }
+  .stitch-hero-art { width: 100%; min-height: 0; aspect-ratio: 4 / 3; border-radius: 1rem; }
   .stitch-hero-art figcaption { display: none; }
   .stitch-bento-art { display: none; }
   .stitch-bento ol, .stitch-trust-grid { grid-template-columns: minmax(0, 1fr); }
@@ -168,8 +168,17 @@ html:has(.stitch-home) { scroll-behavior: smooth; }
 
 @media (max-width: 25rem) {
   .stitch-wrap { width: calc(100% - 2rem); }
-  .stitch-button { flex-wrap: wrap; }
+  .stitch-home { overflow-wrap: break-word; }
+  .stitch-navigation, .stitch-button, .stitch-states { flex-wrap: wrap; }
+  .stitch-home :is(.stitch-button, .stitch-brand, figure, img),
+  .stitch-home :is(.stitch-hero, .stitch-split, .stitch-bento, .stitch-closing) > * { min-width: 0; max-width: 100%; }
+  .stitch-bento li { grid-template-columns: auto minmax(0, 1fr); }
   .stitch-english { border: 0; padding: 0; }
+}
+
+@media (max-width: 16rem) {
+  .stitch-menu nav { min-width: 0; width: min(13rem, calc(100vw - 3rem)); right: auto; left: 0; }
+  .stitch-closing { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (prefers-reduced-motion: reduce) {

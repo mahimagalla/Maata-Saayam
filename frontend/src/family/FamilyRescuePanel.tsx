@@ -35,7 +35,9 @@ export function FamilyRescuePanel({ rescue, onRepeat, onDismiss, language = 'te-
         <button type="button" className="btn btn-secondary min-h-12 text-lg"
           onClick={onDismiss}>సందేశాన్ని మూసి కొనసాగించండి</button>
       </div>
-      <p lang={rescue.displayName ? "" : undefined} dir="auto" className="guardian-rescue-message whitespace-pre-wrap wrap-anywhere">{rescue.message}</p>
+      <p lang={rescue.displayName ? "" : undefined} dir="auto" className="guardian-rescue-message whitespace-pre-wrap wrap-anywhere">
+        {rescue.displayName ? rescue.message : copy.fallback}
+      </p>
       <p>{copy.hangUp}</p>
     </section>
   )

@@ -199,7 +199,17 @@ HI_DISCONNECT = rule(
     rf"{HI_HANG} (?:तो |toh? )?{HI_ARREST}",
     "Arrest is threatened as a consequence of ending the call.", kind="disconnect_threat",
 )
-DISCONNECT_RULES = (DISCONNECT, HI_DISCONNECT)
+TE_DISCONNECT = (
+    r"(?:hang up చేస్తే|(?:call|phone|కాల్|ఫోన్) cut చేస్తే|(?:కాల్|ఫోన్) పెట్టేస్తే) "
+    r"(?:(?:మిమ్మల్ని|నిన్ను) )?(?:digital )?arrest (?:అవుతారు|చేస్తాం|చేస్తాము|చేస్తారు|చేయబడతారు)"
+)
+DISCONNECT_RULES = (
+    DISCONNECT, HI_DISCONNECT,
+    rule("coercion", "high", TE_DISCONNECT,
+         "Arrest is threatened as a consequence of ending the call.", kind="disconnect_threat"),
+    rule("legal_threat", "high", TE_DISCONNECT,
+         "The speaker directs an arrest claim or threat at the recipient.", kind="direct_arrest"),
+)
 HI_REPORT = re.compile(
     r"(?<!\S)(?:उसने|उन्होंने|कॉलर ने|phone करने वाले ने|स्कैमर ने|police ने|usne) "
     r"(?:कहा|बताया|पूछा|बोला|kaha)(?!\S)"

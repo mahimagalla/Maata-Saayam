@@ -1,0 +1,493 @@
+<!DOCTYPE html><html lang="en" class="scroll-smooth"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Maata-Saayam (మాట సాయం) — Warm Alabaster Mobile</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'alabaster': '#FAF8F5',
+            'sand': '#F1ECE6',
+            'sand-deep': '#E8E0D6',
+            'paper': '#FFFFFF',
+            'stone-border': '#E4DDD4',
+            'espresso': '#2A2521',
+            'umber': '#5F564E',
+            'sandalwood': '#7D5B43',
+            'sandalwood-soft': '#9B765B',
+            'sage-olive': '#3F523E',
+            'sage-tint': '#E6ECE5',
+            'amber-warm': '#7A5421',
+            'amber-tint': '#F5EAD8',
+            'terracotta': '#A83E36',
+            'terracotta-tint': '#F9E6E4',
+          },
+          fontFamily: {
+            'display': ['"Noto Sans Telugu"', 'sans-serif'],
+            'headline': ['"Manrope"', 'sans-serif'],
+            'body': ['"Manrope"', 'sans-serif'],
+            'label': ['"Manrope"', 'sans-serif'],
+          },
+          fontSize: {
+            'display-xl-mobile': ['30px', { lineHeight: '42px', letterSpacing: '-0.25px', fontWeight: '700' }],
+            'display-lg-mobile': ['26px', { lineHeight: '36px', letterSpacing: '0px', fontWeight: '700' }],
+            'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+            'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+            'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+            'body-md': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+            'body-telugu': ['17px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+            'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.2px', fontWeight: '600' }],
+            'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.3px', fontWeight: '600' }],
+          },
+          borderRadius: {
+            'sm': '8px',
+            'DEFAULT': '12px',
+            'md': '16px',
+            'lg': '20px',
+            'xl': '28px',
+            'full': '9999px',
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;family=Noto+Sans+Telugu:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+
+    @keyframes wavePulse {
+      0%, 100% { transform: scaleY(0.35); opacity: 0.65; }
+      50% { transform: scaleY(1); opacity: 1; }
+    }
+
+    .wave-bar {
+      transform-origin: center;
+      animation: wavePulse 1.4s ease-in-out infinite;
+    }
+
+    .wave-bar:nth-child(2n) { animation-delay: 0.2s; }
+    .wave-bar:nth-child(3n) { animation-delay: 0.45s; }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto !important; }
+      .wave-bar { animation: none !important; transform: scaleY(0.75); }
+    }
+  </style>
+</head>
+<body class="bg-alabaster text-espresso antialiased overflow-x-hidden">
+  <div class="min-h-[884px] flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <!-- Scroll Progress Bar -->
+    <div class="fixed top-0 left-0 right-0 h-1 z-50 bg-sand pointer-events-none" aria-hidden="true">
+      <div id="mobile-scroll-progress" class="h-full bg-sandalwood origin-left scale-x-0 transition-transform duration-150"></div>
+    </div>
+
+    <!-- Sticky Mobile Header -->
+    <header class="sticky top-0 z-40 bg-alabaster border-b border-stone-border">
+      <div class="px-5 h-16 flex items-center justify-between gap-3">
+        <a href="#m-home" class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-DEFAULT bg-sandalwood flex items-center justify-center shrink-0">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M5 15C5 10.5817 8.13401 7 12 7C15.866 7 19 10.5817 19 15" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"></path>
+              <path d="M8.5 16C8.5 13.2386 10.067 11 12 11C13.933 11 15.5 13.2386 15.5 16" stroke="#F1ECE6" stroke-width="1.8" stroke-linecap="round"></path>
+              <circle cx="12" cy="16" r="1.8" fill="#FFFFFF"></circle>
+            </svg>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-display text-title-md text-espresso leading-tight">మాట సాయం</span>
+            <span class="font-headline text-label-md text-umber">Maata-Saayam</span>
+          </div>
+        </a>
+
+        <div class="flex items-center gap-2">
+          <a href="#m-live-guardian" class="inline-flex items-center justify-center min-h-11 px-3.5 rounded-DEFAULT bg-sandalwood text-paper font-label text-label-md">
+            Start Protection
+          </a>
+          <button id="mobile-menu-open" type="button" aria-label="Open navigation menu" aria-expanded="false" class="inline-flex items-center justify-center w-11 h-11 rounded-DEFAULT bg-paper border border-stone-border text-espresso">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">menu</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Mobile Navigation Drawer -->
+    <div id="mobile-drawer" class="fixed inset-0 z-50 bg-alabaster hidden flex-col p-5 justify-between">
+      <div>
+        <div class="flex items-center justify-between pb-4 border-b border-stone-border">
+          <span class="font-display text-title-lg text-espresso">మాట సాయం · Menu</span>
+          <button id="mobile-menu-close" type="button" aria-label="Close navigation menu" class="inline-flex items-center justify-center w-12 h-12 rounded-DEFAULT bg-paper border border-stone-border text-espresso">
+            <span class="material-symbols-outlined text-[24px]" aria-hidden="true">close</span>
+          </button>
+        </div>
+        <nav aria-label="Mobile Navigation" class="flex flex-col gap-2 pt-6">
+          <a href="#m-home" class="drawer-link min-h-12 px-4 rounded-DEFAULT flex items-center font-label text-title-lg text-espresso bg-sand">Home</a>
+          <a href="#m-how-it-works" class="drawer-link min-h-12 px-4 rounded-DEFAULT flex items-center font-label text-title-lg text-umber">How it works</a>
+          <a href="#m-live-guardian" class="drawer-link min-h-12 px-4 rounded-DEFAULT flex items-center font-label text-title-lg text-umber">Protection features</a>
+          <a href="#m-family-connection" class="drawer-link min-h-12 px-4 rounded-DEFAULT flex items-center font-label text-title-lg text-umber">Family connection</a>
+          <a href="#m-trust-safety" class="drawer-link min-h-12 px-4 rounded-DEFAULT flex items-center font-label text-title-lg text-umber">About &amp; Safety</a>
+        </nav>
+      </div>
+      <div class="flex flex-col gap-3 pt-6 border-t border-stone-border">
+        <a href="#m-live-guardian" class="drawer-link min-h-12 rounded-DEFAULT bg-sandalwood text-paper flex items-center justify-center font-display text-title-md">
+          రక్షణ ప్రారంభించండి · Start Protection
+        </a>
+        <a href="#m-family-connection" class="drawer-link min-h-12 rounded-DEFAULT bg-paper border border-stone-border text-espresso flex items-center justify-center font-label text-label-lg">
+          Family Help
+        </a>
+      </div>
+    </div>
+
+    <main class="flex-1">
+      <!-- B. Mobile Warm Sand Hero -->
+      <section id="m-home" class="px-5 pt-5 pb-10 flex flex-col gap-5">
+        <div class="relative overflow-hidden rounded-xl bg-sand border border-stone-border p-6 flex flex-col gap-5">
+          <svg class="absolute -top-10 -right-10 w-44 h-44 text-sandalwood-soft opacity-15 pointer-events-none" viewBox="0 0 200 200" fill="none" aria-hidden="true">
+            <circle cx="100" cy="100" r="88" stroke="currentColor" stroke-width="1.2" stroke-dasharray="4 4"></circle>
+            <circle cx="100" cy="100" r="56" stroke="currentColor" stroke-width="1"></circle>
+          </svg>
+
+          <div class="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full bg-paper border border-stone-border">
+            <span class="material-symbols-outlined text-sandalwood text-[15px]" aria-hidden="true">verified_user</span>
+            <span class="font-label text-label-md text-espresso">Indian Family Voice Safety</span>
+          </div>
+
+          <h1 class="font-display text-display-xl-mobile text-espresso text-balance">
+            అనుమానాస్పద కాల్స్‌లో మీ కుటుంబానికి అండగా నిలిచే మాట సాయం
+          </h1>
+
+          <p class="font-body text-body-md text-umber text-pretty">
+            Speakerphone scam detection in Telugu, Hindi, and English with calm Telugu safety warnings and real-time family alerts.
+          </p>
+
+          <div class="flex flex-col gap-3">
+            <a href="#m-live-guardian" class="w-full inline-flex items-center justify-center gap-2.5 min-h-14 px-5 py-3 rounded-DEFAULT bg-sandalwood text-paper font-display text-title-md">
+              <span class="w-7 h-7 rounded-sm bg-paper text-sandalwood flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+              </span>
+              <span>రక్షణ ప్రారంభించండి · Start Protection</span>
+            </a>
+
+            <a href="#m-family-connection" class="w-full inline-flex items-center justify-center gap-2 min-h-12 px-5 py-3 rounded-DEFAULT bg-paper text-espresso border border-stone-border font-label text-label-lg">
+              <span class="material-symbols-outlined text-[18px] text-sandalwood" aria-hidden="true">arrow_forward</span>
+              <span>Family Help</span>
+            </a>
+          </div>
+        </div>
+
+        <figure class="rounded-xl bg-paper border border-stone-border p-2.5">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCtbOzyvKslGVl-ZHab5Tp_Xzr1cOsRkn44t7aF7IDLGI5Q8_g-MEPQ0IQBjpdJV1SnUZcGI7Zs4LN1AjKw0w3PwCCXBVEfYC5CB6ZGp5vYjyR1x8D76TTUqtYPz1QMDrYZkkxvzFMzPG9P9_YFgzUGi4UDZ1uYZfs_ZLd47V_1kAJzydhwR_xlJCQyGqCCxhYTjHcrdgOmYYoLkVcqaGmiOVFk7HlwScRHTy_R_TNWPpos62pGbGjH6Q" alt="Older Indian couple smiling peacefully in a sunlit living room" class="w-full aspect-[4/3] object-cover rounded-lg">
+        </figure>
+      </section>
+
+      <!-- C. How It Works (Mobile Bento) -->
+      <section id="m-how-it-works" class="px-5 py-10 border-t border-stone-border flex flex-col gap-5">
+        <div>
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-paper border border-stone-border mb-3">
+            <span class="material-symbols-outlined text-sandalwood text-[15px]" aria-hidden="true">auto_awesome</span>
+            <span class="font-label text-label-md text-espresso">How It Works</span>
+          </div>
+          <h2 class="font-display text-display-lg-mobile text-espresso">
+            నాలుగు సులభమైన దశల్లో కాల్ భద్రత
+          </h2>
+        </div>
+
+        <div class="flex flex-col gap-4">
+          <article class="rounded-lg bg-sand border border-stone-border p-5 flex flex-col gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-DEFAULT bg-paper border border-stone-border text-sandalwood flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">mic</span>
+              </div>
+              <h3 class="font-display text-headline-sm text-espresso">1. రక్షణ ప్రారంభించండి</h3>
+            </div>
+            <p class="font-body text-body-md text-umber">
+              Put the call on speakerphone and tap Start Protection with browser microphone permission.
+            </p>
+          </article>
+
+          <article class="rounded-lg bg-paper border border-stone-border p-5 flex flex-col gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-DEFAULT bg-sandalwood text-paper flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">psychology_alt</span>
+              </div>
+              <h3 class="font-display text-headline-sm text-espresso">2. అనుమానాస్పద మాటలు</h3>
+            </div>
+            <p class="font-body text-body-md text-umber">
+              Detects urgency, fake bank/KYC threats, and OTP requests in Telugu, Hindi, and English.
+            </p>
+          </article>
+
+          <article class="rounded-lg bg-paper border border-stone-border p-5 flex flex-col gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-DEFAULT bg-terracotta-tint border border-terracotta/30 text-terracotta flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">campaign</span>
+              </div>
+              <h3 class="font-display text-headline-sm text-espresso">3. తెలుగులో హెచ్చరిక</h3>
+            </div>
+            <p class="font-body text-body-md text-umber">
+              Shows large Telugu safety warnings so you pause before sharing any details.
+            </p>
+          </article>
+
+          <article class="rounded-lg bg-sand border border-stone-border p-5 flex flex-col gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-DEFAULT bg-sage-tint border border-sage-olive/30 text-sage-olive flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">diversity_1</span>
+              </div>
+              <h3 class="font-display text-headline-sm text-espresso">4. కుటుంబ అనుసంధానం</h3>
+            </div>
+            <p class="font-body text-body-md text-umber">
+              Alerts paired family members in real time and plays saved family voice messages.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <!-- D. Live Protection Showcase (Mobile Warm Sand Band) -->
+      <section id="m-live-guardian" class="bg-sand border-y border-stone-border px-5 py-12 flex flex-col gap-5">
+        <div class="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full bg-paper border border-stone-border">
+          <span class="material-symbols-outlined text-sandalwood text-[15px]" aria-hidden="true">visibility</span>
+          <span class="font-label text-label-md text-espresso">Demo Preview · Not recording audio</span>
+        </div>
+
+        <h2 class="font-display text-display-lg-mobile text-espresso">
+          లైవ్ గార్డియన్ ప్రదర్శన
+        </h2>
+
+        <div class="grid grid-cols-3 gap-2" role="tablist" aria-label="Live Guardian States">
+          <button type="button" role="tab" aria-selected="true" data-state="listening" class="m-guardian-tab min-h-11 px-2 rounded-DEFAULT bg-paper border-2 border-sandalwood text-espresso font-label text-label-md">Listening</button>
+          <button type="button" role="tab" aria-selected="false" data-state="caution" class="m-guardian-tab min-h-11 px-2 rounded-DEFAULT bg-paper/70 border border-stone-border text-umber font-label text-label-md">Caution</button>
+          <button type="button" role="tab" aria-selected="false" data-state="critical" class="m-guardian-tab min-h-11 px-2 rounded-DEFAULT bg-paper/70 border border-stone-border text-umber font-label text-label-md">Critical</button>
+        </div>
+
+        <div class="rounded-lg bg-paper border border-stone-border p-5 flex flex-col items-center gap-5">
+          <div id="m-guardian-ring" class="w-20 h-20 rounded-full bg-sage-tint text-sage-olive border-2 border-sage-olive/40 flex items-center justify-center">
+            <span id="m-guardian-icon" class="material-symbols-outlined text-[32px]" aria-hidden="true">mic</span>
+          </div>
+
+          <div id="m-guardian-waveform" class="flex items-center justify-center gap-1.5 h-10" aria-hidden="true">
+            <span class="wave-bar w-1.5 h-5 rounded-full bg-sage-olive"></span>
+            <span class="wave-bar w-1.5 h-8 rounded-full bg-sage-olive"></span>
+            <span class="wave-bar w-1.5 h-10 rounded-full bg-sage-olive"></span>
+            <span class="wave-bar w-1.5 h-7 rounded-full bg-sage-olive"></span>
+            <span class="wave-bar w-1.5 h-9 rounded-full bg-sage-olive"></span>
+            <span class="wave-bar w-1.5 h-6 rounded-full bg-sage-olive"></span>
+          </div>
+
+          <p id="m-guardian-transcript" class="font-display text-body-telugu text-center text-espresso">
+            &#34;నమస్కారం అండి, మీ బ్యాంక్ ఖాతా గురించి మాట్లాడుతున్నాము...&#34;
+          </p>
+
+          <div id="m-guardian-alert" role="status" class="w-full p-4 rounded-DEFAULT bg-sage-tint text-sage-olive border border-sage-olive/30 flex items-start gap-3">
+            <span id="m-guardian-alert-icon" class="material-symbols-outlined text-[22px] shrink-0 mt-0.5" aria-hidden="true">check_circle</span>
+            <div>
+              <p id="m-guardian-alert-title" class="font-display text-title-md text-espresso">మాట సాయం సురక్షితంగా వింటోంది</p>
+              <p id="m-guardian-alert-desc" class="font-body text-label-md text-umber mt-1">No financial pressure detected.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- E. Family Connection (Mobile) -->
+      <section id="m-family-connection" class="px-5 py-12 flex flex-col gap-5">
+        <div>
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-paper border border-stone-border mb-3">
+            <span class="material-symbols-outlined text-sandalwood text-[15px]" aria-hidden="true">diversity_1</span>
+            <span class="font-label text-label-md text-espresso">Family Connection</span>
+          </div>
+          <h2 class="font-display text-display-lg-mobile text-espresso">
+            మీ కుటుంబంతో సురక్షిత అనుసంధానం
+          </h2>
+        </div>
+
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrA9QazSfF-x5HMR692D9ctosGKImgPvBhI-Z5yS5wwzehXKMHREImwZuFMjhL3YBS3riBqSKoNeuNewDLThiYt8nj_SqAN0IBfbicEpznoXuVNqtT4U_MnOFYTWYYyNqeOnOPpMpPHglcAy5vO0lSrlVVtFCIcBzH6iOcGYhoVETam6E_isH7Oqe8R8dOAPmNfrU9-uQVSUnF6XVNB7GfzfbBkQ8JefTTStRGhFNqO96ZQ2sCbOpwtrn9g" alt="Adult Indian daughter speaking reassuringly with her older mother in a sunlit home" class="w-full aspect-video object-cover rounded-lg border border-stone-border">
+
+        <div class="rounded-lg bg-sand border border-stone-border p-4 flex items-center gap-3">
+          <button id="m-voice-btn" type="button" aria-label="Play saved family voice message" class="w-12 h-12 rounded-full bg-sandalwood text-paper flex items-center justify-center shrink-0">
+            <span id="m-voice-icon" class="material-symbols-outlined text-[24px]" aria-hidden="true">play_arrow</span>
+          </button>
+          <div class="flex-1">
+            <p class="font-label text-label-md text-sandalwood">Kavya (Daughter)</p>
+            <p class="font-display text-body-telugu text-espresso">&#34;అమ్మా, ఎవరు OTP అడిగినా చెప్పకండి.&#34;</p>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-3">
+          <div class="p-4 rounded-DEFAULT bg-paper border border-stone-border">
+            <h3 class="font-headline text-title-md text-espresso">Secure Family-Device Pairing</h3>
+            <p class="font-body text-body-md text-umber mt-1">Link a parent&#39;s device with trusted family members via a private pairing code.</p>
+          </div>
+          <div class="p-4 rounded-DEFAULT bg-paper border border-stone-border">
+            <h3 class="font-headline text-title-md text-espresso">Real-Time Alerts &amp; Acknowledgements</h3>
+            <p class="font-body text-body-md text-umber mt-1">Family members receive instant alerts and acknowledge with one tap.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- F. Trust & Safety (Mobile) -->
+      <section id="m-trust-safety" class="px-5 py-12 border-t border-stone-border flex flex-col gap-5">
+        <div>
+          <p class="font-label text-label-md text-sandalwood uppercase tracking-wider mb-2">Trust &amp; Transparency</p>
+          <h2 class="font-display text-display-lg-mobile text-espresso">
+            స్పష్టమైన భద్రతా విధానం
+          </h2>
+        </div>
+
+        <div class="flex flex-col gap-4">
+          <article class="rounded-lg bg-paper border border-stone-border p-5">
+            <h3 class="font-headline text-title-md text-espresso">Speakerphone Permission</h3>
+            <p class="font-body text-body-md text-umber mt-1.5">Browsers cannot access private call audio directly; speakerphone + microphone permission lets Maata-Saayam listen only when you start protection.</p>
+          </article>
+          <article class="rounded-lg bg-paper border border-stone-border p-5">
+            <h3 class="font-headline text-title-md text-espresso">Local Telugu Safety Warnings</h3>
+            <p class="font-body text-body-md text-umber mt-1.5">Detects scam patterns in Telugu, Hindi, and English and displays clear Telugu guidance immediately.</p>
+          </article>
+          <article class="rounded-lg bg-terracotta-tint border border-terracotta/30 p-5">
+            <h3 class="font-headline text-title-md text-terracotta">If Asked for Money or OTP</h3>
+            <p class="font-body text-body-md text-espresso mt-1.5">Hang up immediately, never share OTP or UPI PIN, call your family, and follow post-call reporting guidance.</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- G. Final CTA (Mobile) -->
+      <section class="px-5 pb-12">
+        <div class="rounded-xl bg-sand border border-stone-border p-6 flex flex-col gap-4">
+          <h2 class="font-display text-display-lg-mobile text-espresso">
+            ప్రతి కాల్‌లో మాట సాయం అండగా ఉంటుంది
+          </h2>
+          <a href="#m-live-guardian" class="w-full min-h-14 rounded-DEFAULT bg-sandalwood text-paper flex items-center justify-center gap-2 font-display text-title-md">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">shield</span>
+            <span>రక్షణ ప్రారంభించండి · Start Protection</span>
+          </a>
+          <a href="#m-family-connection" class="w-full min-h-12 rounded-DEFAULT bg-paper text-espresso border border-stone-border flex items-center justify-center font-label text-label-lg">
+            Family Help
+          </a>
+        </div>
+      </section>
+    </main>
+
+    <!-- H. Footer (Mobile) -->
+    <footer class="bg-paper border-t border-stone-border px-5 py-8 flex flex-col gap-6">
+      <div>
+        <p class="font-display text-title-lg text-espresso">మాట సాయం · Maata-Saayam</p>
+        <p class="font-body text-body-md text-umber mt-1">Voice-based scam safety for older adults and their families in India.</p>
+      </div>
+      <div class="grid grid-cols-2 gap-3 font-body text-body-md text-umber">
+        <a href="#m-home">Home</a>
+        <a href="#m-how-it-works">How it works</a>
+        <a href="#m-live-guardian">Protection features</a>
+        <a href="#m-family-connection">Family connection</a>
+        <a href="#m-trust-safety">Privacy &amp; Safety</a>
+        <a href="mailto:help@maatasaayam.in">Contact Support</a>
+      </div>
+      <p class="font-label text-label-md text-umber pt-4 border-t border-stone-border">© 2026 Maata-Saayam. Built for Indian families.</p>
+    </footer>
+  </div>
+
+  <script>
+    const mProgress = document.getElementById('mobile-scroll-progress');
+    window.addEventListener('scroll', () => {
+      const top = window.scrollY;
+      const height = document.documentElement.scrollHeight - window.innerHeight;
+      if (mProgress && height > 0) {
+        mProgress.style.transform = `scaleX(${Math.min(top / height, 1)})`;
+      }
+    }, { passive: true });
+
+    const drawer = document.getElementById('mobile-drawer');
+    const openBtn = document.getElementById('mobile-menu-open');
+    const closeBtn = document.getElementById('mobile-menu-close');
+    const closeDrawer = () => {
+      drawer.classList.add('hidden');
+      drawer.classList.remove('flex');
+      openBtn.setAttribute('aria-expanded', 'false');
+    };
+    openBtn.addEventListener('click', () => {
+      drawer.classList.remove('hidden');
+      drawer.classList.add('flex');
+      openBtn.setAttribute('aria-expanded', 'true');
+    });
+    closeBtn.addEventListener('click', closeDrawer);
+    document.querySelectorAll('.drawer-link').forEach((l) => l.addEventListener('click', closeDrawer));
+
+    const mStates = {
+      listening: {
+        ring: 'w-20 h-20 rounded-full bg-sage-tint text-sage-olive border-2 border-sage-olive/40 flex items-center justify-center',
+        icon: 'mic',
+        bar: 'bg-sage-olive',
+        transcript: '"నమస్కారం అండి, మీ బ్యాంక్ ఖాతా గురించి మాట్లాడుతున్నాము..."',
+        alert: 'w-full p-4 rounded-DEFAULT bg-sage-tint text-sage-olive border border-sage-olive/30 flex items-start gap-3',
+        alertIcon: 'check_circle',
+        title: 'మాట సాయం సురక్షితంగా వింటోంది',
+        desc: 'No financial pressure detected.'
+      },
+      caution: {
+        ring: 'w-20 h-20 rounded-full bg-amber-tint text-amber-warm border-2 border-amber-warm/40 flex items-center justify-center',
+        icon: 'graphic_eq',
+        bar: 'bg-sandalwood',
+        transcript: '"మీ KYC అప్‌డేట్ చేయకపోతే ఈ రోజే ఖాతా బ్లాక్ అవుతుంది..."',
+        alert: 'w-full p-4 rounded-DEFAULT bg-amber-tint text-amber-warm border border-amber-warm/30 flex items-start gap-3',
+        alertIcon: 'warning',
+        title: 'జాగ్రత్త: తక్షణ ఒత్తిడి గమనించబడింది',
+        desc: 'Pause before sharing any personal or bank details.'
+      },
+      critical: {
+        ring: 'w-20 h-20 rounded-full bg-terracotta-tint text-terracotta border-2 border-terracotta flex items-center justify-center',
+        icon: 'notifications_active',
+        bar: 'bg-terracotta',
+        transcript: '"వెంటనే మీ ఫోన్‌కు వచ్చిన 6 అంకెల OTP చెప్పండి..."',
+        alert: 'w-full p-4 rounded-DEFAULT bg-terracotta-tint text-terracotta border border-terracotta/40 flex items-start gap-3',
+        alertIcon: 'gpp_maybe',
+        title: 'ప్రమాదం! OTP లేదా డబ్బు పంపవద్దు.',
+        desc: 'Hang up now. Paired family members have been alerted.'
+      }
+    };
+
+    const mTabs = document.querySelectorAll('.m-guardian-tab');
+    mTabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const cfg = mStates[tab.getAttribute('data-state')];
+        if (!cfg) return;
+        mTabs.forEach((t) => {
+          t.setAttribute('aria-selected', t === tab ? 'true' : 'false');
+          t.className = t === tab
+            ? 'm-guardian-tab min-h-11 px-2 rounded-DEFAULT bg-paper border-2 border-sandalwood text-espresso font-label text-label-md'
+            : 'm-guardian-tab min-h-11 px-2 rounded-DEFAULT bg-paper/70 border border-stone-border text-umber font-label text-label-md';
+        });
+        document.getElementById('m-guardian-ring').className = cfg.ring;
+        document.getElementById('m-guardian-icon').textContent = cfg.icon;
+        document.getElementById('m-guardian-transcript').textContent = cfg.transcript;
+        document.getElementById('m-guardian-alert').className = cfg.alert;
+        document.getElementById('m-guardian-alert-icon').textContent = cfg.alertIcon;
+        document.getElementById('m-guardian-alert-title').textContent = cfg.title;
+        document.getElementById('m-guardian-alert-desc').textContent = cfg.desc;
+        document.querySelectorAll('#m-guardian-waveform .wave-bar').forEach((b) => {
+          b.className = `wave-bar w-1.5 h-8 rounded-full ${cfg.bar}`;
+        });
+      });
+    });
+
+    const mVoiceBtn = document.getElementById('m-voice-btn');
+    const mVoiceIcon = document.getElementById('m-voice-icon');
+    let mPlaying = false;
+    mVoiceBtn.addEventListener('click', () => {
+      mPlaying = !mPlaying;
+      mVoiceIcon.textContent = mPlaying ? 'pause' : 'play_arrow';
+    });
+  </script>
+
+
+</body></html>

@@ -1,7 +1,24 @@
 import type { SpeechLanguage } from '../speech/provider'
 
-export const warningText = 'భయపడకండి. ఇది మోసపూరిత కాల్ కావచ్చు. నిజమైన పోలీసులు ఫోన్‌లో డబ్బు అడగరు. దయచేసి ఫోన్ పెట్టేయండి.'
+export const warningText = 'ఇది మోసంలా ఉంది. నిజమైన పోలీసులు ఫోన్‌లో డబ్బు అడగరు. దయచేసి ఫోన్ పెట్టేయండి.'
 export const warningAudioUrl = '/audio/telugu-safety-warning.wav'
+export const hearingPrompt = 'సరిగ్గా వినిపించలేదు. ఫోన్ దగ్గరగా పెట్టండి.'
+
+// Ten milliseconds of silent PCM. Play it from Start and reuse the same player for delayed audio.
+const silence = 'data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA=='
+let primedPlayer: HTMLAudioElement | undefined
+let busyPlayer: HTMLAudioElement | undefined
+
+export function primeGuardianAudio() {
+  if (typeof Audio === 'undefined') return
+  const player = new Audio(silence)
+  primedPlayer = player
+  try { void player.play().catch(() => {}) } catch { /* Later playback reports the failure. */ }
+  return () => {
+    if (primedPlayer === player) primedPlayer = undefined
+    player.pause()
+  }
+}
 
 export function playTeluguWarning(signal: AbortSignal, onPlaying?: (playing: boolean) => void): Promise<void> {
   return playGuidance('te-IN', warningText, signal, warningAudioUrl, 20_000, onPlaying)
@@ -85,23 +102,33 @@ function selectVoice(synthesis: SpeechSynthesis, language: SpeechLanguage, signa
   })
 }
 
-export async function playAudio(url: string, signal: AbortSignal, mimeType = '', onPlaying?: (playing: boolean) => void): Promise<void> {
+export async function playAudio(url: string, signal: AbortSignal, mimeType = '', onPlaying?: (playing: boolean) => void, loop = false): Promise<void> {
   if (signal.aborted) return
-  const audio = new Audio(url)
+  const reusable = primedPlayer && busyPlayer !== primedPlayer ? primedPlayer : undefined
+  const audio = reusable ?? new Audio(url)
+  audio.loop = loop
   if (mimeType && !audio.canPlayType(mimeType)) {
     throw new DOMException('Audio format unavailable', 'NotSupportedError')
   }
+  if (reusable) {
+    busyPlayer = reusable
+    audio.src = url
+  }
+  let startTimer: ReturnType<typeof setTimeout> | undefined
   try {
     await waitForPlayback(signal, (done) => {
       audio.onplaying = () => onPlaying?.(true)
       audio.onended = () => done()
       audio.onerror = () => done(new Error('Audio could not be loaded'))
-      void audio.play().catch(done)
+      if (loop) startTimer = setTimeout(() => done(new Error('Audio could not start')), 4_000)
+      void audio.play().then(() => clearTimeout(startTimer), done)
     }, () => {
       audio.pause()
-    }, 40_000)
+    }, loop ? null : 40_000)
   } finally {
+    clearTimeout(startTimer)
     audio.onplaying = audio.onended = audio.onerror = null
+    if (busyPlayer === audio) busyPlayer = undefined
     onPlaying?.(false)
   }
 }
@@ -110,23 +137,27 @@ function waitForPlayback(
   signal: AbortSignal,
   start: (done: (error?: unknown) => void) => void,
   cancel: () => void,
-  timeoutMs = 20_000,
+  timeoutMs: number | null = 20_000,
 ): Promise<boolean> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) return resolve(false)
-    const timeout = setTimeout(() => {
-      cleanup()
+    let settled = false
+    const timeout = timeoutMs === null ? undefined : setTimeout(() => {
+      if (!cleanup()) return
       cancel()
       reject(new Error('Warning playback timed out'))
     }, timeoutMs)
 
     function cleanup() {
+      if (settled) return false
+      settled = true
       clearTimeout(timeout)
       signal.removeEventListener('abort', abort)
+      return true
     }
 
     function abort() {
-      cleanup()
+      if (!cleanup()) return
       cancel()
       resolve(false)
     }
@@ -134,14 +165,14 @@ function waitForPlayback(
     signal.addEventListener('abort', abort, { once: true })
     try {
       start((error) => {
-        cleanup()
+        if (!cleanup()) return
         if (error) {
           cancel()
           reject(error)
         } else resolve(true)
       })
     } catch (error) {
-      cleanup()
+      if (!cleanup()) return
       cancel()
       reject(error)
     }

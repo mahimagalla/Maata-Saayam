@@ -2,7 +2,7 @@ import type { SpeechProvider } from './provider'
 
 interface RecognitionResult {
   readonly isFinal: boolean
-  readonly 0: { readonly transcript: string }
+  readonly 0: { readonly transcript: string; readonly confidence?: number }
 }
 
 interface BrowserRecognition {
@@ -93,10 +93,12 @@ export function browserSpeechProvider(browser: SpeechBrowser | undefined): Speec
       recognition.onaudioend = () => onEvent({ type: 'microphone-inactive' })
       recognition.onresult = ({ results }) => {
         const final: string[] = []
+        const finalConfidences: (number | undefined)[] = []
         const interim: string[] = []
         for (const result of Array.from(results)) {
           const parts = result.isFinal ? final : interim
           parts.push(result[0].transcript)
+          if (result.isFinal) finalConfidences.push(result[0].confidence)
         }
         const interimText = interim.join(' ').trim()
         const hasNewFinal = final.slice(previousFinal.length).some((part) => part.trim())
@@ -109,6 +111,7 @@ export function browserSpeechProvider(browser: SpeechBrowser | undefined): Speec
           final: previousFinal.map((part) => part.trim()).filter(Boolean).join(' '),
           interim: interimText,
           finalSegments: previousFinal,
+          ...(finalConfidences.some((confidence) => confidence !== undefined) ? { finalConfidences } : {}),
         })
       }
       recognition.onerror = ({ error }) => fail(error)

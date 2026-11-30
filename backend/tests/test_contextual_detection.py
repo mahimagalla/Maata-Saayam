@@ -18,8 +18,8 @@ AUDIT_CASES = (
     ("Don't tell your family.", 18, 18, "CONTINUE_LISTENING"),
     ("Don't hang up.", 21, 21, "CONTINUE_LISTENING"),
     ("Keep this conversation confidential.", 18, 18, "CONTINUE_LISTENING"),
-    ("Your bank account will be blocked immediately.", 12, 30, "SHOW_CAUTION"),
-    ("Send me your OTP for verification.", 22, 30, "SHOW_CAUTION"),
+    ("Your bank account will be blocked immediately.", 12, 40, "SHOW_CAUTION"),
+    ("Send me your OTP for verification.", 22, 40, "SHOW_CAUTION"),
     ("I am calling from CBI. You are under digital arrest.", 42, 54, "SPOKEN_WARNING"),
     ("Don't tell your family. Don't hang up. Transfer your money to the safe account.", 63, 75, "FAMILY_RESCUE"),
     ("If you disconnect this call, you will be arrested.", 0, 50, "SPOKEN_WARNING"),
@@ -59,9 +59,9 @@ def test_benign_or_reported_speech_is_not_a_live_demand(text):
     "I will have you arrested if you hang up.",
     "If you disconnect this call you will be arrested.",
 ])
-def test_direct_or_conditional_arrest_warns(text):
+def test_direct_arrest_cautions_and_conditional_arrest_warns(text):
     result = analyze(text)
-    assert result.recommended_action == "SPOKEN_WARNING"
+    assert result.recommended_action == ("SPOKEN_WARNING" if "if you" in text.lower() else "SHOW_CAUTION")
     assert "legal_threat" in {signal.category for signal in result.detected_signals}
     if "if you" in text.lower():
         assert any(signal.category == "coercion" and "if you" in signal.evidence.lower()
@@ -69,10 +69,23 @@ def test_direct_or_conditional_arrest_warns(text):
 
 
 def test_close_related_instructions_are_distinct_from_an_isolated_request():
-    assert analyze("Don't tell your family. Don't hang up.").recommended_action == "SHOW_CAUTION"
+    assert analyze("Don't tell your family. Don't hang up.").recommended_action == "SPOKEN_WARNING"
     assert analyze("Transfer your money to the safe account.").recommended_action == "SHOW_CAUTION"
     assert analyze("వెంటనే డబ్బులు safe account కి పంపండి. ఓటీపీ చెప్పండి.").recommended_action == "SPOKEN_WARNING"
     assert analyze("For my own login I use an OTP, but send me your OTP.").recommended_action == "SHOW_CAUTION"
+
+
+@pytest.mark.parametrize("text", [
+    "ఈ call cut చేస్తే మిమ్మల్ని arrest చేస్తాం.",
+    "hang up చేస్తే arrest అవుతారు",
+    "ఫోన్ పెట్టేస్తే మిమ్మల్ని అరెస్ట్ చేస్తాం",
+])
+def test_telugu_disconnect_threat_warns_without_matching_a_benign_hold(text):
+    result = analyze(text)
+    assert (result.risk_score, result.recommended_action) == (50, "SPOKEN_WARNING")
+    assert {signal.category for signal in result.detected_signals} == {"coercion", "legal_threat"}
+    assert analyze('ఫోన్ పెట్టేస్తే మళ్లీ ఫోన్ చేస్తాను.').risk_score == 0
+    assert analyze('hang up చేస్తే arrest చేయము.').risk_score == 0
 
 
 def fragments(*items: tuple[int, str]) -> tuple[TranscriptFragment, ...]:

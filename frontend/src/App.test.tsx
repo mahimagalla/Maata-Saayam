@@ -97,12 +97,26 @@ test('Speech Lab exposes three languages and a fallback when recognition is unav
 
 test('puts rescue playback and dismissal before the full message', () => {
   const html = renderToStaticMarkup(<FamilyRescuePanel rescue={{
-    displayName: null, message: 'Complete safety message', loading: false, playing: false, failed: true,
+    displayName: 'అబ్బాయి', message: 'Complete safety message', loading: false, playing: false, failed: true, incoming: false,
   }} onRepeat={() => {}} onDismiss={() => {}} />)
   expect(html).toContain('aria-labelledby="family-rescue-title"')
   expect(html).toContain('role="alert"')
   expect(html.indexOf('సందేశం మళ్లీ వినండి')).toBeLessThan(html.indexOf('Complete safety message'))
   expect(html.indexOf('సందేశాన్ని మూసి కొనసాగించండి')).toBeLessThan(html.indexOf('Complete safety message'))
+})
+
+test('offline Live Guardian offers a Telugu text demo without starting the microphone', () => {
+  vi.stubGlobal('window', { location: { search: '?view=live-guardian' } })
+  vi.stubGlobal('navigator', { onLine: false })
+  try {
+    const html = renderToStaticMarkup(<App />)
+    expect(html).toContain('ఇంటర్నెట్ కనెక్షన్ లేదు.')
+    expect(html).toContain('guardian-test-text')
+    expect(html).toContain('నమూనా సంభాషణ చూడండి')
+    expect(html).toContain('disabled="">సాయం')
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })
 
 test('only accepts a successful health response with the expected status', async () => {

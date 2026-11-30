@@ -53,6 +53,7 @@ class Publish(Input):
     id: Identifier
     category: Threat
     state: AlertState
+    completed: bool = False
 
 
 class Ack(Input):
@@ -244,7 +245,7 @@ def create_family_router(store: FamilyStore) -> APIRouter:
                         if isinstance(message, Status) and role == "elder":
                             hub.protection[queue] = message.protection
                         elif isinstance(message, Publish) and role == "elder":
-                            store.publish(pair, message.id, message.category, message.state)
+                            store.publish(pair, message.id, message.category, message.state, message.completed)
                         elif isinstance(message, Ack) and role == "family":
                             store.acknowledge(pair, message.id, message.state)
                         else:

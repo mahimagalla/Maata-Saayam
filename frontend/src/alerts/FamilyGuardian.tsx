@@ -103,7 +103,17 @@ export function FamilyGuardian({ initialRole = 'family' }: { initialRole?: 'fami
     })
   }
 
-  useEffect(() => () => playback.current?.abort(), [])
+  useEffect(() => {
+    const stopChime = () => {
+      playback.current?.abort()
+      playback.current = null
+    }
+    window.addEventListener('pagehide', stopChime)
+    return () => {
+      window.removeEventListener('pagehide', stopChime)
+      stopChime()
+    }
+  }, [])
 
   useEffect(() => {
     if (!isFamily || !connected || !alertList) return
@@ -179,7 +189,7 @@ export function FamilyGuardian({ initialRole = 'family' }: { initialRole?: 'fami
   const elderView = credentials ? !isFamily : role === 'elder'
   const invalidPhone = Boolean(phone.trim() && !/^\+?\d{7,15}$/.test(phone.trim()))
   return (
-    <main lang={elderView ? 'te' : 'en'} className="page page-wide">
+    <main lang={elderView ? 'te' : 'en'} className={`page page-wide${elderView ? ' elder-settings' : ''}`}>
       <div className="space-y-5">
         <ScreenNav href={elderView ? '?view=live-guardian' : './'} lang={elderView ? 'te' : 'en'}
           label={elderView ? 'ప్రత్యక్ష రక్షణకు తిరిగి వెళ్ళండి' : 'Back to Maata-Saayam'} />
@@ -208,7 +218,7 @@ export function FamilyGuardian({ initialRole = 'family' }: { initialRole?: 'fami
               <input id="pair-code" value={code} maxLength={17} autoComplete="off" spellCheck={false} className={field}
                 onChange={(event) => { setCode(event.target.value); setPreview(null); setConsent(false) }} />
               <p className="text-base text-slate-700">మీ కుటుంబ సభ్యుడు ఇచ్చిన కోడ్‌ను నమోదు చేయండి లేదా ఫోన్ కెమెరాతో వారి QR కోడ్‌ను స్కాన్ చేయండి.</p>
-              {!preview && <button type="button" className={secondary} disabled={normalizeCode(code).length !== 12}
+              {!preview && <button type="button" className={primary} disabled={normalizeCode(code).length !== 12}
                 onClick={() => void run(async () => setPreview(await familyApi<Preview>('inspect', { code: normalizeCode(code) })))}>కుటుంబ పేరును చూడండి</button>}
               {preview && <div className="space-y-3 rounded-xl bg-teal-50 p-4">
                 <p role="status"><strong className="wrap-anywhere">{preview.family_name}</strong> ఈ పరికరంతో జత అవుతారు.</p>
@@ -294,6 +304,7 @@ export function FamilyGuardian({ initialRole = 'family' }: { initialRole?: 'fami
                 </div>
                 <time dateTime={alert.timestamp} className="text-sm text-slate-700">{datetime(alert.timestamp)}</time>
                 <p>{alert.explanation}</p>
+                {alert.completed && <p>Monitoring ended. This alert shows the last serious category shared from the session.</p>}
                 {alert.acknowledged_at ? <p className="status-pill safe">Acknowledged · {datetime(alert.acknowledged_at)}</p> :
                   <button type="button" className={primary} disabled={!connected || Boolean(state.acknowledging)}
                     onClick={() => link.acknowledge(alert)}>{state.acknowledging === alert.id ? 'Confirming…' : 'Acknowledge'}</button>}

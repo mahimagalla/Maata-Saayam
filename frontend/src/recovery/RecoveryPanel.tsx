@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { playGuidance, playTeluguMessage } from '../guardian/warningAudio'
 import type { SpeechLanguage } from '../speech/provider'
 import { recoveryGuidance } from './recoveryGuidance'
@@ -7,45 +7,56 @@ import { Icon, ScreenNav } from '../ui/Design'
 
 export const recoveryAudioUrl = '/audio/telugu-recovery-guidance.wav'
 export const recoveryAudioText = 'ఓటీపీ, పిన్, బ్యాంకు వివరాలు ఎవరికీ చెప్పకండి. ఇక డబ్బు పంపకండి. నమ్మకమైన కుటుంబ సభ్యుడికి మీరే ఫోన్ చేయండి. డబ్బు పంపినా, బ్యాంకు వివరాలు చెప్పినా, వెంటనే బ్యాంకు అధికారిక నంబరుకు ఫోన్ చేయండి. ఆర్థిక సైబర్ మోసం గురించి తెలియజేయడానికి ఒకటి తొమ్మిది మూడు సున్నాకి ఫోన్ చేయండి.'
+const stopText = {
+  'te-IN': 'ఇది మోసం కాల్ కావచ్చు. ఒకటి తొమ్మిది మూడు సున్నాకి రిపోర్ట్ చేయండి.',
+  'hi-IN': 'यह धोखाधड़ी की कॉल हो सकती है। एक नौ तीन शून्य पर रिपोर्ट करें।',
+  'en-IN': 'This may be a scam call. Report it at one nine three zero.',
+}
 
 const titles = {
   caution: 'జాగ్రత్తగా ఉండండి',
   warning: 'మోసం జరిగే అవకాశం ఉంది',
   critical: 'తీవ్ర హెచ్చరిక వచ్చింది',
 }
-export function RecoveryPanel({ summary, onDismiss, language = 'te-IN', simulation = false }: {
+export function RecoveryPanel({ summary, onDismiss, language = 'te-IN', displayLanguage = language, simulation = false }: {
   summary: RecoverySummary; onDismiss: () => void; language?: SpeechLanguage; simulation?: boolean
+  displayLanguage?: SpeechLanguage
 }) {
-  const copy = language === 'te-IN' ? undefined : recoveryGuidance[language]
+  const copy = displayLanguage === 'te-IN' ? undefined : recoveryGuidance[displayLanguage]
   const heading = useRef<HTMLHeadingElement>(null)
   const playback = useRef<AbortController | null>(null)
   const [audio, setAudio] = useState<'idle' | 'playing' | 'failed'>('idle')
 
-  useEffect(() => {
-    heading.current?.focus()
-    const cancel = () => playback.current?.abort()
-    window.addEventListener('pagehide', cancel)
-    return () => {
-      window.removeEventListener('pagehide', cancel)
-      cancel()
-    }
-  }, [])
-
-  async function listen() {
+  const listen = useCallback(async (short = false) => {
     if (playback.current) return
     const controller = new AbortController()
     playback.current = controller
     setAudio('playing')
     try {
-      if (copy) await playGuidance(language, copy.spoken, controller.signal, undefined, 40_000)
-      else await playTeluguMessage(recoveryAudioText, recoveryAudioUrl, controller.signal)
+      if (language === 'te-IN') await playTeluguMessage(short ? stopText[language] : recoveryAudioText,
+        short ? '/audio/telugu-recovery-stop.wav' : recoveryAudioUrl, controller.signal)
+      else await playGuidance(language, short ? stopText[language] : recoveryGuidance[language].spoken, controller.signal, undefined, 40_000)
       if (!controller.signal.aborted) setAudio('idle')
     } catch {
       if (!controller.signal.aborted) setAudio('failed')
     } finally {
+      if (playback.current === controller) playback.current = null
+    }
+  }, [language])
+
+  useEffect(() => {
+    heading.current?.focus()
+    if (!simulation && summary.level !== 'caution') void listen(true)
+    const cancel = () => {
+      playback.current?.abort()
       playback.current = null
     }
-  }
+    window.addEventListener('pagehide', cancel)
+    return () => {
+      window.removeEventListener('pagehide', cancel)
+      cancel()
+    }
+  }, [listen, simulation, summary.level])
 
   const reporting = (dial: string, portal: string) => simulation
     ? <p lang="en" className="font-semibold">Simulation only. No call is placed and no report is sent.</p>
@@ -55,8 +66,8 @@ export function RecoveryPanel({ summary, onDismiss, language = 'te-IN', simulati
       </div>
 
   if (copy) return (
-    <main lang={language} className="page recovery-page space-y-5">
-      {!simulation && <ScreenNav lang={language} label={copy.home} />}
+    <main lang={displayLanguage} className="page recovery-page space-y-5">
+      {!simulation && <ScreenNav lang={displayLanguage} label={copy.home} />}
       <header className="surface safe space-y-3">
         <h1 ref={heading} tabIndex={-1} className="text-3xl font-bold">{copy.titles[summary.level]}</h1>
         <p>{copy.stopped}</p>
@@ -87,9 +98,9 @@ export function RecoveryPanel({ summary, onDismiss, language = 'te-IN', simulati
   )
 
   return (
-    <main lang="te" className="page recovery-page space-y-5 text-lg">
+    <main lang="te" className={`page recovery-page space-y-5 ${simulation ? 'text-lg' : 'guardian-recovery'}`}>
       {!simulation && <ScreenNav />}
-      {simulation && <p lang="en" className="font-semibold">Demo Sandbox · Post-call recovery</p>}
+      {simulation && <p lang="en" className="font-semibold">Demo Sandbox · Simulated post-call recovery</p>}
       <header className="surface safe space-y-3">
         <h1 ref={heading} tabIndex={-1} className="flex items-center gap-3 text-3xl font-bold"><Icon name="heart" />{titles[summary.level]}</h1>
         <p>మైక్రోఫోన్ పర్యవేక్షణ ఆగింది. ఫోన్ కాల్ ఇంకా కొనసాగుతుంటే మీరే పెట్టేయండి.</p>
@@ -105,7 +116,7 @@ export function RecoveryPanel({ summary, onDismiss, language = 'te-IN', simulati
         <h2 id="recovery-next" className="text-2xl font-bold">ఇప్పుడు ఏం చేయాలి?</h2>
         <p>ఓటీపీ, పిన్ లేదా బ్యాంకు వివరాలు ఎవరికీ చెప్పకండి. ఇక డబ్బు పంపకండి.</p>
         <p className="flex items-start gap-2 font-semibold"><Icon name="family" />మీకు తెలిసిన నంబరుతో కుటుంబ సభ్యుడికి లేదా బ్యాంకు అధికారిక నంబరుకు మీరే ఫోన్ చేయండి.</p>
-        <button type="button" className="btn btn-primary"
+        <button type="button" className="btn btn-secondary"
           disabled={audio === 'playing'} onClick={() => void listen()}><Icon name="audio" />సూచనలు వినండి</button>
         {audio === 'playing' && <p role="status">సూచనలు వినిపిస్తున్నాయి…</p>}
         {audio === 'failed' && <p role="alert">ఆడియో వినిపించలేదు. ఇక్కడ ఉన్న సూచనలు చదవండి.</p>}

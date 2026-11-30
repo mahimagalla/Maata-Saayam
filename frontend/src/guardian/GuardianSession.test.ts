@@ -8,7 +8,7 @@ import { recoveryMs, RiskMonitor, warningCooldownMs } from './riskState'
 import { TranscriptWindow, windowMs } from './transcriptWindow'
 
 test('family alerts are silent for ordinary speech and caution, and upgrade one episode without stopping local audio', async () => {
-  const { guardian, analyze, finalize, notifyFamily, play, rescue } = setup()
+  const { guardian, analyze, finalize, notifyFamily, play, ring, rescue } = setup()
   analyze.mockResolvedValueOnce(result('CONTINUE_LISTENING'))
     .mockResolvedValueOnce({ ...result('SHOW_CAUTION', 30), evidence_fragment_ids: [2] })
     .mockResolvedValueOnce({ ...result('SPOKEN_WARNING', 50), evidence_fragment_ids: [2, 3] })
@@ -26,11 +26,13 @@ test('family alerts are silent for ordinary speech and caution, and upgrade one 
   expect(notifyFamily.mock.calls[0][0]).toMatchObject({ state: 'warning' })
   finalize('Transfer money to the safe account.')
   await vi.advanceTimersByTimeAsync(350)
-  expect(rescue).toHaveBeenCalledOnce()
-  expect(notifyFamily.mock.calls[1][0]).toEqual({ ...notifyFamily.mock.calls[0][0], state: 'rescue' })
+  expect(ring).toHaveBeenCalledOnce()
+  expect(rescue).not.toHaveBeenCalled()
+  expect(notifyFamily.mock.calls[1][0]).toEqual({ ...notifyFamily.mock.calls[0][0], state: 'critical' })
+  expect(notifyFamily.mock.calls[2][0]).toEqual({ ...notifyFamily.mock.calls[0][0], state: 'rescue' })
   finalize('Stay on the line.')
   await vi.advanceTimersByTimeAsync(0)
-  expect(notifyFamily).toHaveBeenCalledTimes(2)
+  expect(notifyFamily).toHaveBeenCalledTimes(3)
 })
 
 function result(action: AnalysisResult['recommended_action'], score = 0): AnalysisResult {
@@ -59,9 +61,11 @@ function setup({ realWarningPlayer = false } = {}) {
   const rescue = vi.fn<NonNullable<ConstructorParameters<typeof GuardianSession>[5]>>()
     .mockImplementation((_voice, signal) => play(signal))
   const notifyFamily = vi.fn()
-  const guardian = new GuardianSession(provider, vi.fn(), analyze, realWarningPlayer ? undefined : play, loadVoice, rescue, notifyFamily)
+  const ring = vi.fn(async (_signal: AbortSignal) => {})
+  const prompt = vi.fn(async (_signal: AbortSignal) => {})
+  const guardian = new GuardianSession(provider, vi.fn(), analyze, realWarningPlayer ? undefined : play, loadVoice, rescue, notifyFamily, ring, prompt)
   const finalize = (final: string, interim = '') => streams.at(-1)?.emit({ type: 'transcript', final, interim })
-  return { guardian, streams, provider, analyze, play, finalize, loadVoice, rescue, notifyFamily }
+  return { guardian, streams, provider, analyze, play, finalize, loadVoice, rescue, notifyFamily, ring, prompt }
 }
 
 afterEach(() => {
@@ -133,6 +137,9 @@ test('suppresses repeated finalized content and ignores late results for older t
   finalize('Please send the OTP.', 'please')
   finalize('Please send the OTP. Please send the OTP.')
   finalize('Please send the OTP. Please send the OTP. We will meet tomorrow.')
+  await vi.advanceTimersByTimeAsync(2_999)
+  expect(analyze).toHaveBeenCalledTimes(1)
+  await vi.advanceTimersByTimeAsync(1)
   expect(analyze).toHaveBeenCalledTimes(2)
   expect(analyze.mock.calls[1][0]).toEqual([
     expect.objectContaining({ id: 1, text: 'Please send the OTP.' }),
@@ -167,8 +174,11 @@ test('leaves recognition active through API errors and analyzes the next update'
   finalize('మనం రేపు కలుద్దాం.')
   await vi.advanceTimersByTimeAsync(0)
   expect(guardian.state).toMatchObject({ recognition: 'LISTENING', analysis: 'UNAVAILABLE' })
+  await vi.advanceTimersByTimeAsync(3_000)
   finalize('మనం రేపు కలుద్దాం. నేను వస్తాను.')
-  await vi.advanceTimersByTimeAsync(8_000)
+  await vi.advanceTimersByTimeAsync(5_000)
+  finalize('మనం రేపు కలుద్దాం. నేను వస్తాను.', 'కుటుంబంతో')
+  await vi.advanceTimersByTimeAsync(3_000)
   expect(analyze.mock.calls[1][2].aborted).toBe(true)
   expect(guardian.state).toMatchObject({ recognition: 'LISTENING', analysis: 'UNAVAILABLE' })
   finalize('మనం రేపు కలుద్దాం. నేను వస్తాను. కుటుంబంతో వస్తాను.')
@@ -176,7 +186,7 @@ test('leaves recognition active through API errors and analyzes the next update'
   expect(guardian.state).toMatchObject({ recognition: 'LISTENING', analysis: 'READY' })
 })
 
-test.each(['not-allowed', 'no-speech', 'aborted'])('allows restarting after recognition error %s', (code) => {
+test.each(['not-allowed', 'aborted'])('allows restarting after recognition error %s', (code) => {
   const { guardian, streams } = setup()
   guardian.start('te-IN')
   streams[0].emit({ type: 'error', code })
@@ -231,7 +241,7 @@ test('genuine results stay silent and identical high-risk results play once unle
   await vi.advanceTimersByTimeAsync(0)
   expect(analyze).toHaveBeenCalledTimes(3)
   expect(play).toHaveBeenCalledTimes(1)
-  guardian.repeatRescue()
+  guardian.repeatWarning()
   expect(play).toHaveBeenCalledTimes(2)
   guardian.discard()
   expect(play.mock.calls[1][0].aborted).toBe(true)
@@ -270,7 +280,10 @@ test.each([
   guardian.stop()
   expect(guardian.state).toBe(stopped)
   expect(JSON.stringify(guardian.state)).not.toContain('456789')
-  expect(notifyFamily).toHaveBeenCalledTimes(alerts)
+  expect(notifyFamily).toHaveBeenCalledTimes(alerts + (level === 'warning' ? 1 : 0))
+  if (level === 'warning') expect(notifyFamily.mock.lastCall?.[0]).toEqual({
+    ...notifyFamily.mock.calls[0][0], completed: true,
+  })
   expect(write).not.toHaveBeenCalled()
   expect(network).not.toHaveBeenCalled()
   guardian.dismissRecovery()
@@ -291,24 +304,32 @@ test.each(['error', 'ended'] as const)('recognition %s clears a previous suspici
   })
 })
 
-test('deliberate stop during automatic critical rescue keeps playback and never restarts recognition', async () => {
-  const { guardian, analyze, finalize, rescue, streams, notifyFamily } = setup()
+test('answer stops the ringtone, and Stop cancels the family clip and opens recovery', async () => {
+  const { guardian, analyze, finalize, rescue, streams, notifyFamily, ring } = setup()
   analyze.mockResolvedValue({ ...result('FAMILY_RESCUE', 75), evidence_fragment_ids: [1] })
   let endPlayback!: () => void
   rescue.mockImplementation(() => new Promise<void>((resolve) => { endPlayback = resolve }))
   guardian.start('en-IN')
   finalize('Do not tell anyone do not disconnect the call transfer the money to a safe account immediately')
-  await vi.advanceTimersByTimeAsync(0)
+  await vi.advanceTimersByTimeAsync(9_999)
+  expect(ring).not.toHaveBeenCalled()
+  expect(rescue).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(1)
+  expect(ring).toHaveBeenCalledOnce()
+  expect(rescue).not.toHaveBeenCalled()
+  guardian.answerRescue()
+  expect(ring.mock.calls[0][0].aborted).toBe(true)
   const signal = rescue.mock.calls[0][1]
   guardian.stop()
-  expect(signal.aborted).toBe(false)
-  expect(guardian.state).toMatchObject({ recognition: 'STOPPED', rescue: { playing: true },
+  expect(signal.aborted).toBe(true)
+  expect(guardian.state).toMatchObject({ recognition: 'STOPPED', rescue: null,
     recovery: { level: 'critical' }, result: null, transcript: '' })
   endPlayback()
   await vi.advanceTimersByTimeAsync(350)
-  expect(guardian.state.rescue?.playing).toBe(false)
-  expect(streams).toHaveLength(1)
-  expect(notifyFamily).toHaveBeenCalledOnce()
+  expect(guardian.state.rescue).toBeNull()
+  expect(streams).toHaveLength(2)
+  expect(notifyFamily.mock.calls.map(([notice]) => notice.state)).toEqual(['critical', 'rescue', 'rescue'])
+  expect(notifyFamily.mock.calls[2][0]).toEqual({ ...notifyFamily.mock.calls[1][0], completed: true })
   guardian.dismissRescue()
   expect(guardian.state.rescue).toBeNull()
   expect(guardian.state.recovery?.level).toBe('critical')
@@ -395,9 +416,11 @@ test('a fresh independent threat warns after the first episode expires', async (
   finalize('Transfer your money to the safe account.')
   await vi.advanceTimersByTimeAsync(0)
   expect(guardian.state.risk).toBe('CRITICAL')
+  expect(guardian.state.rescue?.incoming).toBe(true)
+  guardian.answerRescue()
   expect(play).toHaveBeenCalledTimes(2)
   guardian.dismissRescue()
-  await vi.advanceTimersByTimeAsync(windowMs)
+  await vi.advanceTimersByTimeAsync(warningCooldownMs)
   expect(guardian.state.risk).toBe('LISTENING')
   finalize('Transfer your money to the safe account. If you disconnect, you will be arrested.')
   await vi.advanceTimersByTimeAsync(0)
@@ -447,6 +470,81 @@ test('manual help works without monitoring and exposes a saved name and caption'
   expect(streams).toHaveLength(0)
 })
 
+test('a Telugu genuine-call command mutes for one minute while serious alerts remain categorized', async () => {
+  const { guardian, streams, analyze, play, notifyFamily, ring } = setup()
+  analyze.mockResolvedValue({ ...result('FAMILY_RESCUE', 75), evidence_fragment_ids: [1] })
+  guardian.start('te-IN')
+  const event = (parts: string[]) => ({ type: 'transcript' as const, final: parts.join(' '), interim: '', finalSegments: parts })
+  streams[0].emit(event(['కాదు.']))
+  expect(guardian.state.muted).toBe(true)
+  expect(analyze).not.toHaveBeenCalled()
+  const threat = 'If you disconnect the call, you will be arrested.'
+  await vi.advanceTimersByTimeAsync(1000)
+  streams[0].emit(event(['కాదు.', threat]))
+  await vi.advanceTimersByTimeAsync(59_000)
+  expect(guardian.state.muted).toBe(false)
+  expect(analyze.mock.calls[0][0]).toEqual([expect.objectContaining({ text: threat })])
+  expect(notifyFamily).toHaveBeenCalledExactlyOnceWith({ id: expect.any(String), state: 'critical', category: 'other' })
+  expect(play).not.toHaveBeenCalled()
+  expect(ring).not.toHaveBeenCalled()
+})
+
+test('tapping genuine call cancels a ringing local rescue', async () => {
+  const { guardian, analyze, finalize, ring } = setup()
+  analyze.mockResolvedValue({ ...result('FAMILY_RESCUE', 75), evidence_fragment_ids: [1] })
+  guardian.start('te-IN')
+  finalize('Transfer money to a safe account or you will be arrested.')
+  await vi.advanceTimersByTimeAsync(10_000)
+  expect(guardian.state.rescue?.incoming).toBe(true)
+  guardian.muteWarnings()
+  expect(ring.mock.calls[0][0].aborted).toBe(true)
+  expect(guardian.state).toMatchObject({ muted: true, rescue: null })
+})
+
+test('six seconds of silence prompts once and a second low-confidence result stops monitoring', async () => {
+  const { guardian, streams, analyze, prompt } = setup()
+  guardian.start('te-IN')
+  streams[0].emit({ type: 'listening' })
+  await vi.advanceTimersByTimeAsync(5_999)
+  expect(prompt).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(1)
+  expect(prompt).toHaveBeenCalledOnce()
+  expect(streams[0].abort).toHaveBeenCalledOnce()
+  await vi.advanceTimersByTimeAsync(350)
+  streams[1].emit({ type: 'listening' })
+  streams[1].emit({ type: 'transcript', final: 'కాదు', interim: '', finalSegments: ['కాదు'], finalConfidences: [0.4] })
+  expect(guardian.state).toMatchObject({ recognition: 'ERROR', recognitionError: 'hearing-failed', transcript: '', muted: false })
+  expect(streams[1].abort).toHaveBeenCalledOnce()
+  expect(analyze).not.toHaveBeenCalled()
+})
+
+test.each([
+  ['नमस्ते, आप कल कितने बजे आएँगे?', 'hi-IN'],
+  ['What time will you come home tomorrow?', 'en-IN'],
+] as const)('uses the dominant script for one recognition window, then returns to Telugu', async (text, locale) => {
+  const { guardian, provider, streams, finalize } = setup()
+  guardian.start('te-IN')
+  streams[0].emit({ type: 'listening' })
+  finalize(text)
+  expect(provider.createSession).toHaveBeenLastCalledWith(locale, expect.any(Function))
+  expect(guardian.state.recognitionLanguage).toBe(locale)
+  await vi.advanceTimersByTimeAsync(windowMs)
+  expect(provider.createSession).toHaveBeenLastCalledWith('te-IN', expect.any(Function))
+  expect(guardian.state.transcript).toBe('')
+  guardian.stop()
+})
+
+test('an urgent keyword sends finalized speech immediately, and the analyzer still decides whether to warn', async () => {
+  const { guardian, analyze, finalize, play } = setup()
+  guardian.start('te-IN')
+  finalize('శుభోదయం.')
+  await vi.advanceTimersByTimeAsync(200)
+  finalize('శుభోదయం. మా అబ్బాయి పోలీసు విభాగంలో పని చేస్తాడు.')
+  expect(analyze).toHaveBeenCalledTimes(2)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(play).not.toHaveBeenCalled()
+})
+
 test.each(['en-IN', 'hi-IN'] as const)('manual help displays the %s fallback and keeps the stored recording when present', async (language) => {
   const { guardian, loadVoice, rescue } = setup()
   guardian.requestRescue(language)
@@ -462,7 +560,7 @@ test.each(['en-IN', 'hi-IN'] as const)('manual help displays the %s fallback and
 })
 
 test('critical rescue opens once per episode and a benign result never opens rescue', async () => {
-  const { guardian, analyze, finalize, rescue } = setup()
+  const { guardian, analyze, finalize, rescue, ring } = setup()
   const critical = { ...result('FAMILY_RESCUE', 86), evidence_fragment_ids: [2] }
   analyze.mockResolvedValueOnce(result('CONTINUE_LISTENING')).mockResolvedValue(critical)
   guardian.start('en-IN')
@@ -471,13 +569,16 @@ test('critical rescue opens once per episode and a benign result never opens res
   expect(guardian.state.rescue).toBeNull()
   expect(rescue).not.toHaveBeenCalled()
   finalize('My daughter is calling me. Transfer money to the safe account or you will be arrested.')
-  await vi.advanceTimersByTimeAsync(350)
+  await vi.advanceTimersByTimeAsync(10_000)
+  expect(ring).toHaveBeenCalledOnce()
+  expect(rescue).not.toHaveBeenCalled()
+  guardian.answerRescue()
   expect(rescue).toHaveBeenCalledOnce()
   expect(rescue.mock.calls[0][0]).toBeNull()
   expect(guardian.state.rescue).toMatchObject({ displayName: null, loading: false })
   guardian.dismissRescue()
   finalize('Do not hang up.')
-  await vi.advanceTimersByTimeAsync(0)
+  await vi.advanceTimersByTimeAsync(10_000)
   expect(guardian.state.rescue).toBeNull()
   expect(rescue).toHaveBeenCalledOnce()
 })

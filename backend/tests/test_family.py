@@ -123,6 +123,11 @@ def test_two_clients_delivery_reconnect_acknowledge_and_revocation(server):
             elder_ws.send_json({**publish, "state": "rescue"})
             upgraded = until(family_ws, lambda event: bool(event.get("alerts") and event["alerts"][0]["state"] == "rescue"))
             assert len(upgraded["alerts"]) == 1 and not upgraded["alerts"][0]["acknowledged_at"]
+            family_ws.send_json({"type": "ack", "id": publish["id"], "state": "rescue"})
+            acknowledged = until(family_ws, lambda event: bool(event.get("alerts") and event["alerts"][0]["acknowledged_at"]))
+            elder_ws.send_json({**publish, "state": "rescue", "completed": True})
+            completed = until(family_ws, lambda event: bool(event.get("alerts") and event["alerts"][0]["completed"]))
+            assert completed["alerts"] == [{**acknowledged["alerts"][0], "completed": True}]
         until(elder_ws, lambda event: event.get("peer_online") is False)
         response = client.post("/api/family/unlink", headers={"Authorization": f"Bearer {elder}"})
         assert response.status_code == 200

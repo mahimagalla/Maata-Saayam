@@ -37,7 +37,7 @@ class ScoringPolicy:
         Combination(frozenset({"authority_impersonation", "secrecy_isolation"}),
                     10, "An authority claim accompanies an instruction to keep the call secret"),
     )
-    suspicious_at: int = 30
+    suspicious_at: int = 40
     high_at: int = 50
     critical_at: int = 70
 
@@ -174,7 +174,7 @@ def analyze(transcript: str, policy: ScoringPolicy = DEFAULT_POLICY, *,
     action: Action
     if score >= policy.critical_at:
         level, action = "critical", "FAMILY_RESCUE"
-    elif score >= policy.high_at:
+    elif len(signals) >= 2:
         level, action = "high_caution", "SPOKEN_WARNING"
     elif score >= policy.suspicious_at:
         level, action = "suspicious", "SHOW_CAUTION"

@@ -12,7 +12,7 @@ const sections = [['#elder', 'How it works'], ['#live-guardian', 'Live Guardian'
 const stages = [
   { icon: 'mic', title: 'రక్షణ ప్రారంభించండి', text: 'Put the call on speakerphone and allow this device’s microphone when you start monitoring.' },
   { icon: 'shield', title: 'అనుమానాస్పద మాటలు', text: 'Maata-Saayam checks recognized speech for clues such as requests for an OTP or pressure to transfer money.' },
-  { icon: 'audio', title: 'మీ భాషలో హెచ్చరిక', text: 'Read warnings in your selected language and hear them when audio is available.' },
+  { icon: 'audio', title: 'మీ భాషలో హెచ్చరిక', text: 'Read warnings in Telugu and hear them in your selected language when audio is available.' },
   { icon: 'family', title: 'కుటుంబ అనుసంధానం', text: 'A serious warning can reach your paired family member when their Family Guardian dashboard is open and connected.' },
 ] as const
 
@@ -144,7 +144,7 @@ export function Landing() {
         <div className="stitch-section-heading"><p className="stitch-kicker">Trust &amp; safety</p><h2 lang="te">మీ అనుమతితో, మీ నియంత్రణలో</h2></div>
         <div className="stitch-trust-grid">
           <article><Icon name="mic" /><h3>You control the microphone</h3><p>Monitoring listens on this device while your call is on speakerphone. It does not connect to or end the call. Your browser may use its speech service.</p></article>
-          <article><Icon name="audio" /><h3>Warnings in your selected language</h3><p>Warnings appear in Telugu, Hindi, or English. Telugu has bundled fallback audio. Hindi and English need a matching browser voice. When the analyzer is available, local warnings and saved voice playback can work even if your paired family dashboard is offline.</p></article>
+          <article><Icon name="audio" /><h3>Spoken warnings in your selected language</h3><p>Written warnings appear in Telugu. Spoken warnings use Telugu, Hindi, or English. Telugu has bundled fallback audio. Hindi and English need a matching browser voice. When the analyzer is available, local warnings and saved voice playback can work even if your paired family dashboard is offline.</p></article>
           <article><Icon name="family" /><h3>Family connections are optional</h3><p>Pair only with someone you trust. Maata-Saayam does not place a call to them for you.</p></article>
           <article className="stitch-trust-caution"><Icon name="phone" /><h3>If asked for money or an OTP</h3><p>Do not share codes or send money. Hang up and use a number you already trust to contact your family or bank.</p></article>
         </div>

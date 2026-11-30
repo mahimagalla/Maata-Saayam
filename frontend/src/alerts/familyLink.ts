@@ -5,7 +5,7 @@ export type Protection = 'idle' | 'listening' | 'caution' | 'warning' | 'critica
 export type Threat = 'authority_impersonation' | 'legal_threat' | 'secrecy_isolation' | 'financial_manipulation' |
   'credential_theft' | 'urgency' | 'parcel_scam' | 'coercion' | 'other'
 export type AlertState = 'warning' | 'critical' | 'rescue'
-export type AlertNotice = { id: string; category: Threat; state: AlertState }
+export type AlertNotice = { id: string; category: Threat; state: AlertState; completed?: boolean }
 export type FamilyAlert = AlertNotice & { timestamp: string; elder_name: string; explanation: string; acknowledged_at: string | null }
 export type Credentials = { role: Role; token: string }
 export type Snapshot = {
@@ -103,7 +103,10 @@ export class FamilyLink {
   publish(alert: AlertNotice) {
     if (this.credentials?.role !== 'elder') return
     const prior = this.outbox.get(alert.id)
-    if (prior && priority[prior.state] >= priority[alert.state]) return
+    if (prior && priority[prior.state] >= priority[alert.state]) {
+      if (!alert.completed || prior.completed) return
+      alert = { ...prior, completed: true }
+    } else if (prior?.completed) alert = { ...alert, completed: true }
     if (!prior && this.outbox.size >= 40) this.outbox.delete(this.outbox.keys().next().value!)
     this.outbox.set(alert.id, alert)
     this.update({ pending: this.outbox.size })
@@ -161,7 +164,9 @@ export class FamilyLink {
       const reconnected = this.state.connection !== 'connected'
       for (const alert of message.alerts) {
         const pending = this.outbox.get(alert.id)
-        if (pending && priority[alert.state] >= priority[pending.state]) this.outbox.delete(alert.id)
+        if (pending && priority[alert.state] >= priority[pending.state] && (!pending.completed || alert.completed)) {
+          this.outbox.delete(alert.id)
+        }
       }
       this.attempts = 0
       const acknowledged = message.alerts.some((alert) =>
@@ -200,7 +205,17 @@ export function useFamilyLink() {
   const link = useMemo(() => new FamilyLink(setState), [])
   useEffect(() => {
     link.start(credentials)
-    return () => link.stop()
+    const leave = () => link.stop()
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) link.start(credentials)
+    }
+    window.addEventListener('pagehide', leave)
+    window.addEventListener('pageshow', restore)
+    return () => {
+      window.removeEventListener('pagehide', leave)
+      window.removeEventListener('pageshow', restore)
+      leave()
+    }
   }, [credentials, link])
   function setDevice(device: Credentials | null) {
     const stored = storeCredentials(device)

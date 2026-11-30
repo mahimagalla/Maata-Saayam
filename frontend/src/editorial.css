@@ -27,12 +27,12 @@
 
 .guardian-editorial a { text-underline-offset: .3em; }
 .guardian-editorial a:hover { text-decoration: underline; }
-.editorial-header { border-bottom: 1px solid var(--rule); display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 5rem; }
+.editorial-header { border-bottom: 1px solid var(--rule); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; min-height: 5rem; }
 .editorial-brand { display: inline-flex; gap: .7rem; align-items: center; font-size: 1.3rem; font-weight: 750; color: var(--forest); line-height: 1.3; }
 .editorial-brand small { display: block; font: 700 .73rem Manrope, sans-serif; letter-spacing: .07em; }
 .maata-mark { width: 2.6rem; height: 2.6rem; flex: none; }
 .wordmark .maata-mark { width: 1.6rem; height: 1.6rem; }
-.editorial-text-link { min-height: 2.8rem; display: inline-flex; gap: .5rem; align-items: center; font-weight: 700; color: var(--forest); }
+.editorial-text-link { min-height: 3rem; display: inline-flex; gap: .5rem; align-items: center; font-weight: 700; color: var(--forest); }
 
 .guardian-editorial { --ivory: #faf8f5; --rule: #ded5c9; width: min(100% - 3rem, 74rem); }
 .guardian-title { font-size: clamp(1.85rem, 3vw, 2.8rem); font-weight: 650; margin: 1.25rem 0; color: var(--forest); }
@@ -75,7 +75,7 @@
 .guardian-intro p { margin-top: .25rem; }
 .guardian-actions { display: grid; grid-template-columns: 1fr; gap: .5rem; }
 .guardian-actions .btn { border-radius: .5rem; }
-.guardian-actions .btn[hidden] { display: none; }
+.guardian-actions button[hidden] { display: none; }
 .guardian-actions .btn:disabled { opacity: 1; background: #e9e1d5; color: #575b50; border-color: #d6ccbc; }
 .guardian-guidance { padding: .75rem 1rem; border-radius: .35rem; border-inline-start: 4px solid #927044; }
 .guardian-guidance.critical { border-left-color: var(--terracotta); }
@@ -89,14 +89,39 @@
 .guardian-language { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; font-size: 1rem; }
 .guardian-rescue { border-top: 1px solid var(--rule); background: #f3ebdd; padding: .75rem; }
 .guardian-rescue-message { border-top: 1px solid var(--rule); padding-top: .75rem; font-size: 1.125rem; line-height: 1.65; }
+.guardian-incoming {
+  min-height: 100dvh; display: grid; align-content: center; justify-items: center;
+  gap: 1.25rem; padding: 1.5rem; background: #faf8f5; color: #173d35; text-align: center;
+  font: 650 1.75rem/1.45 "Noto Sans Telugu", "Nirmala UI", sans-serif;
+}
+.guardian-incoming h1 { font-size: clamp(2rem, 5vw, 3rem); overflow-wrap: anywhere; }
+.guardian-incoming .btn { font-size: inherit; min-height: 4.5rem; min-width: min(100%, 19rem); }
+.guardian-incoming .field { font-size: inherit; width: min(100%, 19rem); }
+.guardian-incoming-stop { min-height: 3rem; font-size: 1.75rem; text-decoration: underline; }
+.guardian-text-demo { padding: 1rem; border: 1px solid var(--rule); border-radius: .5rem; }
+.guardian-editorial :is(.editorial-header, .guardian-title, .guardian-state-title, .guardian-status-lines,
+  .guardian-control-rail, .guardian-control-rail :is(button, select, textarea, h2),
+  .guardian-consent, .guardian-language, .guardian-rescue-message, .guardian-utilities, .guardian-utilities :is(h2, a)) {
+  font-size: max(1.75rem, 1em);
+}
+.guardian-editorial .editorial-brand { font-size: inherit; }
+.guardian-editorial .guardian-actions > .btn-primary { min-height: 4.5rem; }
+.guardian-editorial #family-help { display: inline-flex; align-items: center; gap: .5rem; justify-self: start; }
+.guardian-editorial #family-help[hidden] { display: none; }
+.guardian-recovery, .recovery-page.guardian-recovery :is(h2, p, li, button, a) { font-size: 1.75rem; }
+.guardian-recovery .wordmark { display: none; }
+.guardian-editorial :is(button, .btn), .guardian-incoming :is(button, .btn) {
+  max-width: 100%; overflow-wrap: normal;
+}
+.guardian-editorial :is(button, .btn) { min-width: 0; }
+.guardian-editorial summary, .guardian-recovery .screen-nav a { min-height: 3rem; }
 
 @media (max-width: 52rem) {
-  .guardian-editorial[data-active="true"] .guardian-control-rail { grid-row: 1; }
-  .guardian-editorial[data-active="true"] .guardian-instrument { border-radius: 0 0 1.25rem 1.25rem; }
+  .guardian-editorial .guardian-control-rail { grid-row: 1; }
   .guardian-editorial[data-active="true"] .guardian-control-rail > .guardian-actions { grid-row: 1; }
   .guardian-editorial { width: calc(100% - 2rem); }
   .guardian-workspace { grid-template-columns: 1fr; }
-  .guardian-instrument { gap: .75rem; border-radius: 1.25rem 1.25rem 0 0; }
+  .guardian-instrument { gap: .75rem; border-radius: 0 0 1.25rem 1.25rem; }
   .guardian-dial.mic-mark, .guardian-dial.mic-mark[data-capturing="true"] { width: clamp(7.5rem, 35vw, 10.5rem); border-width: 4px; }
   .guardian-instrument[data-tone="critical"] { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; }
   .guardian-instrument[data-tone="critical"] .guardian-dial.mic-mark { width: 3.5rem; border-width: 2px; }
@@ -109,6 +134,12 @@
 }
 
 @media (max-width: 22rem) {
+  .guardian-workspace, .guardian-control-rail, .guardian-actions { grid-template-columns: minmax(0, 1fr); }
+  .guardian-editorial, .guardian-editorial :is(button, .btn) { overflow-wrap: break-word; }
+  .guardian-editorial :is(.editorial-brand, .editorial-text-link, #family-help, .guardian-pair-link) { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+  .guardian-editorial .guardian-dial.mic-mark { max-width: 100%; }
   .guardian-instrument { gap: .5rem; }
+  .guardian-status-lines div, .guardian-language:has(select) { grid-template-columns: minmax(0, 1fr); }
+  .guardian-status-lines dd { text-align: start; }
   .guardian-instrument:not([data-tone="critical"]) .guardian-dial.mic-mark { width: 6.25rem; }
 }

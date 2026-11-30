@@ -21,6 +21,7 @@ const errors: Record<string, string> = {
   'language-unavailable': 'The selected language is unavailable in this browser speech service.',
   'start-timeout': 'Recognition did not start in time. Check the permission prompt or try again.',
   'start-failed': 'Recognition could not start. Check browser support and microphone permissions.',
+  'microphone-busy': 'The microphone is in use in another Maata-Saayam tab. Stop it there and try again.',
   'stop-timeout': 'The browser did not finish stopping in time. Any final text received is shown below.',
   'stop-failed': 'The browser could not stop normally. The recognition session was closed.',
 }

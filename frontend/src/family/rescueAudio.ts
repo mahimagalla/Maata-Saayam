@@ -3,6 +3,11 @@ import type { FamilyVoice } from './familyVoiceStore'
 
 export const exampleFamilyMessage = 'అమ్మా, ఫోన్ పెట్టేయ్. ఇది మోసం కావచ్చు. భయపడకు, నేను నీకు ఇప్పుడే ఫోన్ చేస్తాను.'
 export const fallbackMessage = 'భయపడకండి. అనుమానం ఉంటే ఫోన్ పెట్టేయండి. మీకు నమ్మకమైన కుటుంబ సభ్యుడికి మీరే ఫోన్ చేయండి.'
+const ringtone = '/audio/family-rescue-ring.wav'
+
+export function playIncomingRescue(signal: AbortSignal) {
+  return playAudio(ringtone, signal, '', undefined, true)
+}
 
 export async function playFamilyRescue(
   voice: FamilyVoice | null,
@@ -14,7 +19,7 @@ export async function playFamilyRescue(
   if (signal.aborted) return
   if (ring) {
     try {
-      await playAudio('/audio/family-rescue-ring.wav', signal)
+      await playAudio(ringtone, signal)
     } catch (error) {
       if (error instanceof DOMException && error.name === 'NotAllowedError') throw error
       // A missing ringtone should not prevent the safety message.

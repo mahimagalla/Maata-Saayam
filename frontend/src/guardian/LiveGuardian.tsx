@@ -5,8 +5,10 @@ import { RecoveryPanel } from '../recovery/RecoveryPanel'
 import { type SpeechLanguage, type SpeechProvider } from '../speech/provider'
 import { useMicrophonePermission } from '../speech/useMicrophonePermission'
 import { GuardianSession, initialGuardianState, isMonitoring } from './GuardianSession'
+import { GuardianTextDemo } from './GuardianTextDemo'
 import { isHighRisk, type RiskState } from './riskState'
 import { guidance } from './guidance'
+import { hearingPrompt, primeGuardianAudio } from './warningAudio'
 import { BrandMark, Icon } from '../ui/Design'
 
 const recognitionLabels = {
@@ -22,11 +24,14 @@ const recognitionLabels = {
 const riskLabels: Record<RiskState, { label: string; color: string }> = {
   LISTENING: { label: 'వింటున్నాం', color: 'safe' },
   CAUTION: { label: 'జాగ్రత్త', color: 'caution' },
-  WARNING: { label: 'హెచ్చరిక', color: 'caution' },
+  WARNING: { label: 'హెచ్చరిక', color: 'critical' },
   CRITICAL: { label: 'తీవ్ర హెచ్చరిక', color: 'critical' },
 }
 
 const errorLabels: Record<string, string> = {
+  'microphone-busy': 'మరో ట్యాబ్‌లో మైక్రోఫోన్ వాడుతున్నారు. అక్కడ ఆపి మళ్లీ ప్రయత్నించండి.',
+  'hearing-retry': hearingPrompt,
+  'hearing-failed': 'రెండుసార్లు ప్రయత్నించినా సరిగ్గా వినిపించలేదు.',
   'not-allowed': 'మైక్రోఫోన్ అనుమతి లేదు. బ్రౌజర్ సెట్టింగ్స్‌లో అనుమతి ఇవ్వండి.',
   'service-not-allowed': 'బ్రౌజర్ వాయిస్ సేవ అందుబాటులో లేదు. వేరొక బ్రౌజర్‌లో ప్రయత్నించండి.',
   'audio-capture': 'మైక్రోఫోన్ తెరవలేకపోయాం. పరికర కనెక్షన్‌ను తనిఖీ చేయండి.',
@@ -46,8 +51,12 @@ const permissionLabels: Record<string, string> = {
   'Not reported by this browser': 'అనుమతి స్థితిని బ్రౌజర్ తెలియజేయలేదు',
 }
 
+const speechLabels: Record<SpeechLanguage, string> = { 'te-IN': 'తెలుగు', 'hi-IN': 'హిందీ', 'en-IN': 'ఇంగ్లీష్' }
+
 export function LiveGuardian({ provider }: { provider: SpeechProvider }) {
   const [language, setLanguage] = useState<SpeechLanguage>('te-IN')
+  const [familyPhone, setFamilyPhone] = useState('')
+  const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && navigator.onLine === false)
   const [state, setState] = useState(initialGuardianState)
   const permission = useMicrophonePermission()
   const family = useFamilyLink()
@@ -56,6 +65,8 @@ export function LiveGuardian({ provider }: { provider: SpeechProvider }) {
   const rescueButton = useRef<HTMLButtonElement>(null)
   const stopButton = useRef<HTMLButtonElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
+  const fullScreenHeading = useRef<HTMLHeadingElement>(null)
+  const releaseAudio = useRef<(() => void) | undefined>(undefined)
   const monitoring = isMonitoring(state.recognition)
   const protection = !monitoring ? 'idle' : state.analysis === 'UNAVAILABLE' ? 'unavailable' :
     state.risk === 'CRITICAL' ? 'critical' : state.risk === 'WARNING' ? 'warning' :
@@ -64,28 +75,93 @@ export function LiveGuardian({ provider }: { provider: SpeechProvider }) {
   const familyOnline = family.state.connection === 'connected' && family.state.snapshot?.peer_online
   const latestAlert = family.state.snapshot?.alerts[0]
   const risk = riskLabels[state.risk]
-  const showWarning = isHighRisk(state.risk)
+  const showWarning = !state.muted && isHighRisk(state.risk)
   const analyzerUnavailable = state.analysis === 'UNAVAILABLE'
+  const showTextDemo = offline || Boolean(provider.unavailableReason) || permission === 'Blocked' || analyzerUnavailable ||
+    ['not-allowed', 'service-not-allowed', 'audio-capture', 'network', 'language-not-supported', 'language-unavailable',
+      'start-timeout', 'start-failed', 'microphone-busy'].includes(state.recognitionError)
+  const localAnalyzer = typeof window !== 'undefined' && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
   const sessionInterrupted = state.recognition === 'ERROR' || state.recognition === 'ENDED'
+  const fullScreen = state.rescue?.incoming ? 'rescue' : state.recognitionError === 'hearing-failed' ? 'hearing' : null
   const needsPermission = state.recognition === 'IDLE' && permission !== 'Granted' && !provider.unavailableReason
-  const workspaceTone = state.risk === 'CRITICAL' ? 'critical'
-    : state.risk === 'CAUTION' || state.risk === 'WARNING' || sessionInterrupted || analyzerUnavailable
+  const workspaceTone = showWarning ? 'critical'
+    : (!state.muted && state.risk === 'CAUTION') || sessionInterrupted || analyzerUnavailable
       ? 'caution' : 'steady'
   const credentialRequest = state.result?.detected_signals.some((signal) => signal.category === 'credential_theft')
-  const copy = guidance[language]
+  const copy = guidance['te-IN']
   const caution = credentialRequest ? copy.otp : copy.caution
 
   useEffect(() => {
-    const leave = () => session.discard()
+    const leave = () => {
+      session.discard()
+      releaseAudio.current?.()
+      releaseAudio.current = undefined
+    }
     window.addEventListener('pagehide', leave)
     return () => {
       window.removeEventListener('pagehide', leave)
+      releaseAudio.current?.()
+      releaseAudio.current = undefined
       session.dispose()
     }
   }, [session])
 
+  useEffect(() => {
+    const check = () => setOffline(navigator.onLine === false)
+    window.addEventListener('online', check)
+    window.addEventListener('offline', check)
+    check()
+    return () => {
+      window.removeEventListener('online', check)
+      window.removeEventListener('offline', check)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (offline && isMonitoring(session.state.recognition)) session.discard()
+  }, [offline, session])
+
+  useEffect(() => {
+    if (fullScreen) fullScreenHeading.current?.focus()
+  }, [fullScreen])
+
+  if (state.recognitionError === 'hearing-failed') {
+    const phone = familyPhone.trim().replace(/[\s()-]/g, '')
+    return <main lang="te" className="guardian-incoming">
+      <h1 ref={fullScreenHeading} tabIndex={-1}>{errorLabels['hearing-failed']}</h1>
+      <p>ఈ కాల్ పెట్టేసి, మీకు తెలిసిన కుటుంబ సభ్యుడి నంబరుకు ఫోన్ చేయండి.</p>
+      <label htmlFor="guardian-family-phone">కుటుంబ సభ్యుడి నంబరు</label>
+      <input id="guardian-family-phone" className="field" type="tel" autoComplete="off" maxLength={25}
+        value={familyPhone} onChange={(event) => setFamilyPhone(event.target.value)} />
+      {/^\+?\d{7,15}$/.test(phone)
+        ? <a className="btn btn-primary" href={`tel:${phone}`}>కుటుంబానికి ఫోన్ చేయండి</a>
+        : <button type="button" className="btn btn-primary" disabled>కుటుంబానికి ఫోన్ చేయండి</button>}
+      <button type="button" className="guardian-incoming-stop" onClick={() => {
+        setFamilyPhone('')
+        releaseAudio.current ??= primeGuardianAudio()
+        session.start(language)
+      }}>మళ్లీ ప్రయత్నించండి</button>
+    </main>
+  }
+
+  if (state.rescue?.incoming) {
+    return <main lang="te" className="guardian-incoming">
+      <h1 ref={fullScreenHeading} tabIndex={-1} aria-live="polite">{state.rescue.displayName
+        ? <><bdi>{state.rescue.displayName}</bdi> కాల్ చేస్తున్నాడు</>
+        : 'కుటుంబ సహాయం'}</h1>
+      <p>{state.rescue.displayName ? 'సేవ్ చేసిన కుటుంబ సందేశం.' : 'మాట సాయం భద్రతా సందేశం.'}</p>
+      {state.rescue.failed && <p role="status">రింగ్ శబ్దం అందుబాటులో లేదు.</p>}
+      <button type="button" className="btn btn-primary" disabled={state.rescue.loading}
+        onClick={() => session.answerRescue()}>ఫోన్ ఎత్తండి</button>
+      <button type="button" className="guardian-incoming-stop"
+        onClick={() => session.stop()}>పర్యవేక్షణ ఆపండి</button>
+      <button type="button" className="guardian-incoming-stop"
+        onClick={() => session.muteWarnings()}>నిజమైన కాల్</button>
+    </main>
+  }
+
   if (state.recovery && !state.rescue) {
-    return <RecoveryPanel summary={state.recovery} language={language} onDismiss={() => {
+    return <RecoveryPanel summary={state.recovery} language={language} displayLanguage="te-IN" onDismiss={() => {
       session.dismissRecovery()
       requestAnimationFrame(() => heading.current?.focus())
     }} />
@@ -94,10 +170,10 @@ export function LiveGuardian({ provider }: { provider: SpeechProvider }) {
   return (
     <main lang="te" className="guardian-editorial" data-active={monitoring || Boolean(state.rescue)}>
       <header className="editorial-header">
-        <a className="editorial-brand" href="./"><BrandMark /><span>మాట సాయం<small lang="en">Maata-Saayam</small></span></a>
+        <a className="editorial-brand" href="./"><BrandMark /><span>మాట సాయం</span></a>
         <a href="./" className="editorial-text-link"><Icon name="back" /> ముఖ్య తెర</a>
       </header>
-      <h1 ref={heading} tabIndex={-1} className="guardian-title">ప్రత్యక్ష రక్షణ <span lang="en">Live Guardian</span></h1>
+      <h1 ref={heading} tabIndex={-1} className="guardian-title">ప్రత్యక్ష రక్షణ</h1>
 
       <div className="guardian-workspace">
         <section aria-label="మైక్రోఫోన్ మరియు పర్యవేక్షణ స్థితి" className="guardian-instrument" data-tone={workspaceTone}
@@ -137,8 +213,8 @@ export function LiveGuardian({ provider }: { provider: SpeechProvider }) {
             <select id="guardian-language" value={language} className="field"
               onChange={(event) => setLanguage(event.target.value as SpeechLanguage)}>
               <option value="te-IN">తెలుగు</option>
-              <option value="hi-IN" lang="hi">हिन्दी</option>
-              <option value="en-IN" lang="en">English (India)</option>
+              <option value="hi-IN">హిందీ</option>
+              <option value="en-IN">ఇంగ్లీష్</option>
             </select>
           </div>}
           {provider.unavailableReason && <p role="alert">
@@ -148,18 +224,20 @@ export function LiveGuardian({ provider }: { provider: SpeechProvider }) {
           {state.recognitionError && <p role="alert" className="text-red-800">
             {errorLabels[state.recognitionError] ?? 'వాయిస్ గుర్తింపు విఫలమైంది. మళ్లీ ప్రారంభించండి.'}
           </p>}
+          {offline && <p role="alert" className="text-red-800">ఇంటర్నెట్ కనెక్షన్ లేదు. కింద ఉన్న నమూనాను చూడండి.</p>}
 
           <div className="guardian-actions">
             <button type="button" aria-describedby="guardian-consent"
               className="btn btn-primary min-h-14 text-xl"
               hidden={monitoring || Boolean(state.rescue)}
-              disabled={monitoring || Boolean(state.rescue) || Boolean(provider.unavailableReason)} onClick={() => {
+              disabled={monitoring || Boolean(state.rescue) || Boolean(provider.unavailableReason) || offline} onClick={() => {
+                releaseAudio.current ??= primeGuardianAudio()
                 session.start(language)
                 requestAnimationFrame(() => {
                   if (stopButton.current && !stopButton.current.hidden) stopButton.current.focus()
                 })
               }}>
-              {state.recognition === 'ERROR' || state.recognition === 'ENDED' ? 'పర్యవేక్షణ మళ్లీ ప్రారంభించండి' : 'పర్యవేక్షణ ప్రారంభించండి'}
+              {state.recognition === 'ERROR' || state.recognition === 'ENDED' ? 'పర్యవేక్షణ మళ్లీ ప్రారంభించండి' : 'సాయం'}
             </button>
             <button ref={stopButton} type="button"
               className="btn btn-danger min-h-14 text-xl"
@@ -176,12 +254,20 @@ export function LiveGuardian({ provider }: { provider: SpeechProvider }) {
             </button>
             <button id="family-help" ref={rescueButton} type="button" disabled={Boolean(state.rescue)}
               hidden={Boolean(state.rescue)}
-              className="btn btn-secondary min-h-12 text-lg"
-              onClick={() => session.requestRescue(language)}><Icon name="family" /><span lang={language}>{copy.rescue[0]}</span></button>
+              className="guardian-incoming-stop"
+              onClick={() => {
+                releaseAudio.current ??= primeGuardianAudio()
+                session.requestRescue(language)
+              }}><Icon name="family" />{copy.rescue[0]}</button>
           </div>
 
-          {monitoring && (state.risk !== 'LISTENING' || analyzerUnavailable) && <section aria-labelledby="guardian-risk" className={`guardian-guidance space-y-3 ${analyzerUnavailable && state.risk === 'LISTENING' ? 'caution' : risk.color}`}>
-            <div role="status" aria-atomic="true" lang={analyzerUnavailable && state.risk === 'LISTENING' ? 'te' : language}>
+          {monitoring && (state.muted
+            ? <p role="status" className="text-[1.75rem]">ఒక నిమిషం పాటు హెచ్చరికలు ఆపాం.</p>
+            : <button type="button" className="guardian-incoming-stop text-[1.75rem]"
+              onClick={() => session.muteWarnings()}>నిజమైన కాల్</button>)}
+
+          {monitoring && !state.muted && (state.risk !== 'LISTENING' || analyzerUnavailable) && <section aria-labelledby="guardian-risk" className={`guardian-guidance space-y-3 ${analyzerUnavailable && state.risk === 'LISTENING' ? 'caution' : risk.color}`}>
+            <div role="status" aria-atomic="true">
               <h2 id="guardian-risk" className="text-2xl font-semibold">
                 {analyzerUnavailable && state.risk === 'LISTENING' ? 'రక్షణ విశ్లేషణకు అంతరాయం' : state.risk === 'LISTENING' ? risk.label : copy.levels[state.risk]}
               </h2>
@@ -191,7 +277,7 @@ export function LiveGuardian({ provider }: { provider: SpeechProvider }) {
             {analyzerUnavailable && <p role="alert">
               ప్రస్తుతం మోసం కోసం తనిఖీ చేయలేకపోతున్నాం. {state.microphoneActive && 'మైక్రోఫోన్ ఇంకా ఆన్‌లో ఉంది.'}
             </p>}
-            {showWarning && !state.rescue && <div lang={language} className="space-y-3">
+            {showWarning && !state.rescue && <div className="space-y-3">
               <p className="text-xl font-semibold">{copy.warning}</p>
               {state.risk === 'CRITICAL' && <p>
                 {copy.hangUp}
@@ -206,12 +292,14 @@ export function LiveGuardian({ provider }: { provider: SpeechProvider }) {
 
 
 
-          {state.rescue && <FamilyRescuePanel rescue={state.rescue} language={language}
+          {state.rescue && <FamilyRescuePanel rescue={state.rescue}
             onRepeat={() => session.repeatRescue()}
             onDismiss={() => {
               session.dismissRescue()
               requestAnimationFrame(() => rescueButton.current?.focus())
             }} />}
+
+          {showTextDemo && <GuardianTextDemo offline={offline && !localAnalyzer} />}
 
           <p id="guardian-consent" className="guardian-consent">
             <strong>మైక్రోఫోన్, గోప్యత</strong>
@@ -220,7 +308,7 @@ export function LiveGuardian({ provider }: { provider: SpeechProvider }) {
             విశ్లేషణ కోసం గుర్తించిన మాటలు మాత్రమే మాట సాయం సర్వర్‌కు వెళ్తాయి.
           </p>
           {(monitoring || state.rescue) && <p className="guardian-language">
-            గుర్తింపు భాష <span lang={language}>{language === 'te-IN' ? 'తెలుగు' : language === 'hi-IN' ? 'हिन्दी' : 'English (India)'}</span>
+            గుర్తింపు భాష <span>{speechLabels[state.recognitionLanguage]}</span>
           </p>}
 
         </div>
@@ -249,12 +337,12 @@ export function LiveGuardian({ provider }: { provider: SpeechProvider }) {
         <summary className="min-h-12 cursor-pointer py-2 font-semibold">విశ్లేషణ వివరాలు</summary>
         <div className="mt-3 min-h-20 whitespace-pre-wrap wrap-anywhere rounded-lg bg-slate-100 p-4">
           {state.transcript || state.interim ? <>
-            <span lang={language}>{state.transcript}</span>
-            {state.interim && <p lang={language} className="text-slate-700">{state.interim}</p>}
+            <span lang={state.recognitionLanguage}>{state.transcript}</span>
+            {state.interim && <p lang={state.recognitionLanguage} className="text-slate-700">{state.interim}</p>}
           </> : <p>ఇంకా మాటలు గుర్తించలేదు.</p>}
         </div>
         {state.result && <div className="mt-3 space-y-2">
-          <p>గత 45 సెకన్ల మాటల విశ్లేషణ · {state.result.risk_score}/100</p>
+          <p>గత ముప్పై సెకన్ల మాటల విశ్లేషణ · {state.result.risk_score}/100</p>
           <p lang="en">{state.result.explanation}</p>
           {state.result.evidence.length > 0 && <ul lang={language} className="list-disc space-y-1 pl-6">
             {state.result.evidence.map((evidence) => <li key={evidence} className="wrap-anywhere">{evidence}</li>)}

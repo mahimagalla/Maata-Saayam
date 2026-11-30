@@ -8,7 +8,8 @@ export type SpeechLanguage = keyof typeof languages
 
 export type SpeechEvent =
   | { type: 'listening' | 'microphone-active' | 'microphone-inactive' | 'ended' }
-  | { type: 'transcript'; interim: string; final: string; finalSegments?: readonly string[] }
+  | { type: 'transcript'; interim: string; final: string; finalSegments?: readonly string[];
+      finalConfidences?: readonly (number | undefined)[] }
   | { type: 'error'; code: string }
 
 export interface SpeechSession {

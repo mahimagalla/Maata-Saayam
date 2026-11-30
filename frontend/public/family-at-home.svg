@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 500">
+  <defs>
+    <pattern id="weave" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 8 8 0" stroke="#223f34" stroke-opacity=".09"/></pattern>
+    <clipPath id="scene"><path d="M18 36H602V460H18z"/></clipPath>
+  </defs>
+  <path fill="#dddbca" d="M18 36h584v424H18z"/>
+  <g clip-path="url(#scene)">
+    <path fill="#e9e2cd" d="M18 36h584v335H18z"/>
+    <path fill="#b7bea3" d="M18 371h584v89H18z"/>
+    <path fill="#f5e8ce" d="M43 268V144a95 95 0 0 1 190 0v124z"/>
+    <path fill="#b8c4ac" d="M59 255V144a79 79 0 0 1 158 0v111z"/>
+    <path fill="#d4d5b8" d="M59 210c49-28 102-35 158 0v45H59z"/>
+    <path fill="none" stroke="#6f8163" stroke-width="4" d="M138 66v189M59 165h158"/>
+    <path fill="none" stroke="#fff1ce" stroke-width="5" d="M43 268V144a95 95 0 0 1 190 0v124z"/>
+    <path fill="#c0b592" d="M23 267h227v13H23z"/>
+    <path fill="#d7c8a7" d="M490 36h92v274h-92z"/>
+    <path stroke="#a19975" stroke-opacity=".5" stroke-width="2" d="M503 36v274m15-274v274m15-274v274m15-274v274m15-274v274"/>
+    <path fill="#9e7660" d="M512 341h64l-10 61h-44z"/>
+    <path fill="none" stroke="#48694d" stroke-width="3" d="M545 342q-6-61-20-98m20 98q0-65 27-102m-27 102q-17-50-40-59"/>
+    <path fill="#6d8967" d="M528 259c-28-5-31-23-29-39 17 1 30 16 29 39Zm33 7c-5-23 1-38 26-47 1 21-7 37-26 47Zm-27 43c-26-3-44-19-45-35 22 0 42 12 45 35Z"/>
+    <path fill="#456553" d="M67 332h362l41 88H49z"/>
+    <path fill="#637f65" d="M76 346h342l29 58H61z"/>
+    <!-- Elder in a sari -->
+    <path fill="#9b4c40" d="M111 407c-5-59 5-113 26-143 16-24 56-24 79-8 43 30 60 88 64 160z"/>
+    <path fill="#b95f4c" d="M132 286c12 23 44 39 77 73l37 60h-58c-7-42-42-85-72-107z"/>
+    <path fill="none" stroke="#dbac6d" stroke-width="6" d="M131 284c17 26 40 36 75 70l36 64"/>
+    <path fill="#a6694e" d="m155 226-3 30c8 16 23 21 38 5l3-39z"/>
+    <path fill="#ded7c8" d="M145 235c-21-20-23-61 0-80 14-12 43-16 61 1 11 10 16 27 10 43l-11 34z"/>
+    <path fill="#ba7c5b" d="M149 183c10-3 25-9 35-22 5 11 14 16 25 17l-2 28c-4 24-18 39-32 39-16 0-28-16-28-35z"/>
+    <path fill="#b17958" d="M147 201c-18-7-14 15 1 17z"/>
+    <path fill="#b7b2a5" d="M144 152q22-20 48-5c8 4 19 11 21 22-11-1-21-4-29-15-6 17-20 27-36 29z"/>
+    <path fill="none" stroke="#41302b" stroke-width="2" stroke-linecap="round" d="M157 195q5-4 10-1m17-1q6-4 10 0m-25 30q8 5 16-1"/>
+    <path fill="none" stroke="#695f55" stroke-width="1.5" d="M153 199h17v9h-17zm29 0h17v9h-17zm-12 3h12"/>
+    <circle cx="146" cy="218" r="4" fill="#f2c07a"/>
+    <circle cx="176" cy="184" r="2.3" fill="#a43b36"/>
+    <path fill="#b87959" d="M133 329q-2-15 13-19 5 36 32 44l53 12-6 16-66-8q-28-5-26-45Z"/>
+    <!-- Daughter next to elder -->
+    <path fill="#35433a" d="M331 251c-5-25 0-52 14-70 14-19 42-25 63-10 26 18 30 52 13 90z"/>
+    <path fill="#758f72" d="M266 417c5-78 24-120 56-141 25-17 77-17 104 2 30 22 43 70 48 139z"/>
+    <path fill="url(#weave)" d="M266 417c5-78 24-120 56-141 25-17 77-17 104 2 30 22 43 70 48 139z"/>
+    <path fill="#a8694d" d="m347 238 1 32c5 11 22 18 36 1l-5-35z"/>
+    <path fill="#c48c6a" d="M335 203q21-3 35-22 14 13 29 16l-4 23c-4 23-19 36-32 34-17-2-28-22-28-42z"/>
+    <path fill="none" stroke="#49352a" stroke-width="2" stroke-linecap="round" d="M343 211q5-4 10-1m16 0q6-3 10 1m-30 23q8 6 18 1"/>
+    <circle cx="391" cy="225" r="3.3" fill="#e8b67e"/>
+    <path fill="#b67e5e" d="M343 337c-21 12-42 15-65 14l-36-15-8 13c22 13 50 25 76 24q25 0 46-12z"/>
+    <path fill="#f1e2c2" d="M26 410h567v18H26z"/>
+    <path fill="#b39770" d="M57 428h506v32H57z"/>
+    <!-- Speakerphone, with a static sound symbol -->
+    <path fill="#263f36" d="m234 393 13-31h82l-12 31z"/>
+    <path fill="#89a389" d="m242 387 10-21h71l-9 21z"/>
+    <path fill="none" stroke="#efe3c6" stroke-width="2" stroke-linecap="round" d="M267 376h4l4-3v7l-4-2h-4zm12-4q5 4 0 8"/>
+    <path fill="none" stroke="#ae7846" stroke-width="1.6" stroke-linecap="round" d="M256 347q-8-10-3-20m13 17q-4-6-2-12m27 12q4-6 2-12m9 15q8-10 3-20"/>
+  </g>
+  <path d="M18 36h584v424H18z" fill="none" stroke="#8d967b"/>
+  <path fill="none" stroke="#9c7549" d="M18 24h75m434 0h75M18 473h75m434 0h75"/>
+</svg>

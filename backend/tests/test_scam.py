@@ -125,7 +125,7 @@ def test_isolated_and_combined_signals_score_differently():
     secrecy = analyze("Do not tell your family.")
     combined = analyze("I'm calling from the police. Do not tell your family.")
     assert combined.risk_score == authority.risk_score + secrecy.risk_score + 10
-    assert combined.recommended_action == "SHOW_CAUTION"
+    assert combined.recommended_action == "SPOKEN_WARNING"
     assert analyze("Do not hang up.").risk_score > 0
     policy = ScoringPolicy(weights={"legal_threat": 100})
     assert analyze("You are under digital arrest.", policy).risk_score == 69
@@ -173,7 +173,7 @@ def test_hindi_disconnect_threat_preserves_original_evidence_across_fragments():
 
 def test_hindi_and_code_mixed_pressure_use_existing_escalation():
     examples = [
-        ("आपको गिरफ़्तार कर लिया जाएगा।", "SPOKEN_WARNING", {"legal_threat"}),
+        ("आपको गिरफ़्तार कर लिया जाएगा।", "SHOW_CAUTION", {"legal_threat"}),
         ("अगर आप call disconnect करेंगे तो आपको arrest कर देंगे।", "SPOKEN_WARNING", {"legal_threat", "coercion"}),
         ("अपना OTP मुझे share कर दीजिए।", "SHOW_CAUTION", {"credential_theft"}),
         ("क्या आप अपना OTP मुझे बता सकते हैं?", "SHOW_CAUTION", {"credential_theft"}),

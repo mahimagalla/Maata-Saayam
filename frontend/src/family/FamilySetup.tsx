@@ -26,6 +26,7 @@ function recordError(error: unknown) {
     }
     if (error.name === 'NotSupportedError') return 'ఈ బ్రౌజర్‌లో ఆడియో రికార్డింగ్ అందుబాటులో లేదు.'
     if (error.name === 'NotFoundError') return 'మైక్రోఫోన్ దొరకలేదు. పరికరాన్ని తనిఖీ చేయండి.'
+    if (error.name === 'InvalidStateError') return 'మరో ట్యాబ్‌లో మైక్రోఫోన్ వాడుతున్నారు. అక్కడ ఆపి మళ్లీ ప్రయత్నించండి.'
   }
   return 'రికార్డింగ్ పూర్తి కాలేదు. మైక్రోఫోన్‌ను తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.'
 }
@@ -45,9 +46,12 @@ export function FamilySetup() {
   const capture = useRef<AbortController | null>(null)
   const stopCapture = useRef<(() => void) | null>(null)
   const playback = useRef<AbortController | null>(null)
+  const changes = useRef<BroadcastChannel | null>(null)
 
   useEffect(() => {
     let active = true
+    const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('maata-saayam-saved-voice')
+    changes.current = channel
     void readFamilyVoice().then((voice) => {
       if (!active || !voice) return
       setSaved(voice)
@@ -60,6 +64,14 @@ export function FamilySetup() {
       }
     }).finally(() => { if (active) setLoading(false) })
 
+    const refreshSaved = () => {
+      void readFamilyVoice().then((voice) => {
+        if (active) setSaved(voice)
+      }).catch(() => { /* A later explicit read can surface a storage error. */ })
+    }
+    channel?.addEventListener('message', refreshSaved)
+    window.addEventListener('focus', refreshSaved)
+
     const cancel = () => {
       capture.current?.abort()
       playback.current?.abort()
@@ -68,6 +80,9 @@ export function FamilySetup() {
     return () => {
       active = false
       window.removeEventListener('pagehide', cancel)
+      window.removeEventListener('focus', refreshSaved)
+      channel?.close()
+      changes.current = null
       cancel()
     }
   }, [])
@@ -125,6 +140,7 @@ export function FamilySetup() {
     try {
       const voice = { audio: draft, displayName: displayName.trim(), message: message.trim() }
       await saveFamilyVoice(voice)
+      changes.current?.postMessage('changed')
       setSaved(voice)
       setReadFailed(false)
       setDraft(null)
@@ -142,6 +158,7 @@ export function FamilySetup() {
     setNotice('')
     try {
       await deleteFamilyVoice()
+      changes.current?.postMessage('changed')
       setSaved(null)
       setReadFailed(false)
       setNotice('సేవ్ చేసిన కుటుంబ సందేశం తొలగించబడింది.')
@@ -155,7 +172,7 @@ export function FamilySetup() {
   const busy = loading || saving || playing || recordStatus !== 'idle'
 
   return (
-    <main lang="te" className="page space-y-5 text-lg">
+    <main lang="te" className="page space-y-5 elder-settings">
       <ScreenNav />
       <header className="hero">
         <h1 className="text-3xl font-bold sm:text-4xl">కుటుంబ సందేశం <span lang="en" className="block pt-2 text-xl">Family Setup</span></h1>
@@ -180,21 +197,21 @@ export function FamilySetup() {
 
       <p id="record-consent">రికార్డ్ ఎంచుకుంటే మైక్రోఫోన్ ఆన్ అవుతుంది. గరిష్ఠంగా {recordingLimitSeconds} సెకన్లు.</p>
       <div className="actions-mobile flex flex-wrap gap-3">
-        <button type="button" className={primary} disabled={busy} aria-describedby="record-consent"
-          onClick={() => void record()}>{draft || saved ? 'మళ్లీ రికార్డ్ చేయండి' : 'రికార్డ్ చేయండి'}</button>
-        {recordStatus === 'recording' && <button type="button" className={button} onClick={() => {
+        {recordStatus === 'idle' && !playing && <button type="button" className={draft ? button : primary} disabled={busy}
+          aria-describedby="record-consent" onClick={() => void record()}>{draft || saved ? 'మళ్లీ రికార్డ్ చేయండి' : 'రికార్డ్ చేయండి'}</button>}
+        {recordStatus === 'recording' && <button type="button" className={primary} onClick={() => {
           setRecordStatus('finishing')
           stopCapture.current?.()
         }}>రికార్డింగ్ ఆపండి</button>}
-        {recordStatus === 'requesting' && <button type="button" className={button} onClick={() => {
+        {recordStatus === 'requesting' && <button type="button" className={primary} onClick={() => {
           capture.current?.abort()
           capture.current = null
           setRecordStatus('idle')
         }}>రద్దు చేయండి</button>}
         {draft && <button type="button" className={button} disabled={busy}
           onClick={() => void preview(draft)}>కొత్త రికార్డింగ్ వినండి</button>}
-        {playing && <button type="button" className={button} onClick={() => playback.current?.abort()}>ఆడియో ఆపండి</button>}
-        {draft && <button type="button" className={primary}
+        {playing && <button type="button" className={primary} onClick={() => playback.current?.abort()}>ఆడియో ఆపండి</button>}
+        {draft && recordStatus === 'idle' && !playing && <button type="button" className={primary}
           disabled={busy || !displayName.trim() || !message.trim()} onClick={() => void save()}>
           {saved ? 'కొత్త సందేశంతో మార్చండి' : 'సందేశం సేవ్ చేయండి'}
         </button>}

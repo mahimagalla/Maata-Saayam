@@ -1,6 +1,6 @@
 import type { TranscriptFragment } from '../speech/analysisApi'
 
-export const windowMs = 45_000
+export const windowMs = 30_000
 const maxTurns = 8
 const maxCharacters = 1_600
 

@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { playGuidance, playTeluguWarning, warningAudioUrl, warningText } from './warningAudio'
+import { playAudio, playGuidance, playTeluguWarning, primeGuardianAudio, warningAudioUrl, warningText } from './warningAudio'
 import { guidance } from './guidance'
 
 class PrerecordedAudio {
@@ -9,6 +9,8 @@ class PrerecordedAudio {
   onerror?: () => void
   play = vi.fn().mockResolvedValue(undefined)
   pause = vi.fn()
+  src = ''
+  loop = false
   constructor(readonly url: string) { PrerecordedAudio.instance = this }
 }
 
@@ -30,6 +32,32 @@ function setup(voices: { lang: string }[]) {
 }
 
 afterEach(() => vi.unstubAllGlobals())
+
+test('reuses the player primed by Start for a delayed ringtone and stops it on abort', async () => {
+  setup([])
+  const release = primeGuardianAudio()
+  try {
+    const player = PrerecordedAudio.instance!
+    expect(player.url).toMatch(/^data:audio\/wav/)
+    expect(player.play).toHaveBeenCalledOnce()
+    let rejectOldPlay!: (error: Error) => void
+    player.play.mockImplementationOnce(() => new Promise<void>((_, reject) => { rejectOldPlay = reject }))
+    const controller = new AbortController()
+    const playing = playAudio('/audio/family-rescue-ring.wav', controller.signal, '', undefined, true)
+    expect(PrerecordedAudio.instance).toBe(player)
+    expect(player.src).toBe('/audio/family-rescue-ring.wav')
+    expect(player.loop).toBe(true)
+    controller.abort()
+    await playing
+    expect(player.pause).toHaveBeenCalledOnce()
+    const next = playAudio(warningAudioUrl, new AbortController().signal)
+    rejectOldPlay(new Error('Old playback aborted'))
+    await Promise.resolve()
+    expect(player.pause).toHaveBeenCalledOnce()
+    player.onended?.()
+    await next
+  } finally { release?.() }
+})
 
 test('prefers browser Telugu speech synthesis', async () => {
   const synthesis = setup([{ lang: 'en-IN' }, { lang: 'te-IN' }])

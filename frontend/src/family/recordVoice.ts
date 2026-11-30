@@ -1,3 +1,5 @@
+import { acquireMicrophone } from '../speech/microphoneLease'
+
 export const recordingLimitSeconds = 30
 
 const preferredFormats = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/webm']
@@ -9,8 +11,12 @@ export function recordingSupported() {
 export async function recordVoice(signal: AbortSignal, ready: (stop: () => void) => void): Promise<Blob> {
   if (!recordingSupported()) throw new DOMException('Audio recording unavailable', 'NotSupportedError')
   signal.throwIfAborted()
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+  const pending = acquireMicrophone(signal)
+  const release = pending ? await pending : undefined
+  let stream: MediaStream | undefined
   try {
+    signal.throwIfAborted()
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true })
     signal.throwIfAborted()
     const mimeType = preferredFormats.find((format) => MediaRecorder.isTypeSupported?.(format))
     const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined)
@@ -58,6 +64,7 @@ export async function recordVoice(signal: AbortSignal, ready: (stop: () => void)
       }
     })
   } finally {
-    for (const track of stream.getTracks()) track.stop()
+    for (const track of stream?.getTracks() ?? []) track.stop()
+    release?.()
   }
 }
