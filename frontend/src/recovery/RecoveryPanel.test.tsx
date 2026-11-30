@@ -55,3 +55,14 @@ test('uses the bundled recovery guidance when no Telugu browser voice is availab
   await playTeluguMessage(recoveryAudioText, recoveryAudioUrl, new AbortController().signal)
   expect(opened).toHaveBeenCalledExactlyOnceWith('/audio/telugu-recovery-guidance.wav')
 })
+
+test.each([['hi-IN', 'अब क्या करें?'], ['en-IN', 'What to do now']] as const)(
+  'localizes recovery in %s and preserves the official reporting targets', (language, instruction) => {
+    const html = renderToStaticMarkup(<RecoveryPanel language={language}
+      summary={{ level: 'critical', reasons: ['digitalArrest'] }} onDismiss={() => {}} />)
+    expect(html).toContain(`lang="${language}"`)
+    expect(html).toContain(instruction)
+    expect(html).toContain('href="tel:1930"')
+    expect(html).toContain('href="https://cybercrime.gov.in/"')
+  },
+)

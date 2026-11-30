@@ -107,7 +107,7 @@ export function TranscriptAnalysis({ transcript, language, source, disabled = fa
       <p id="analysis-notice">Analyze sends this text to the Maata-Saayam backend for a rule-based assessment.
         The score is a heuristic. Recommended actions appear here for review.</p>
       <button type="button" aria-describedby="analysis-notice"
-        className="rounded bg-teal-800 px-4 py-2 text-white disabled:opacity-50"
+        className="btn btn-primary"
         disabled={disabled || pending || tooLong || !transcript.trim()} onClick={() => void analyze()}>
         Analyze
       </button>

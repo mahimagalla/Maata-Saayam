@@ -56,6 +56,9 @@ export function useSpeechSession(provider: SpeechProvider, language: SpeechLangu
         case 'microphone-active':
           setMicrophoneActive(true)
           break
+        case 'microphone-inactive':
+          setMicrophoneActive(false)
+          break
         case 'transcript':
           hasFinal.current = Boolean(event.final)
           setFinal(event.final)

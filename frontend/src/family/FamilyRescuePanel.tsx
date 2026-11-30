@@ -1,38 +1,42 @@
 import { useEffect, useRef } from 'react'
 import type { RescueState } from '../guardian/GuardianSession'
+import { guidance } from '../guardian/guidance'
+import type { SpeechLanguage } from '../speech/provider'
+import { Icon } from '../ui/Design'
 
-export function FamilyRescuePanel({ rescue, onRepeat, onDismiss }: {
+export function FamilyRescuePanel({ rescue, onRepeat, onDismiss, language = 'te-IN' }: {
   rescue: RescueState
+  language?: SpeechLanguage
   onRepeat: () => void
   onDismiss: () => void
 }) {
+  const copy = guidance[language]
+  const [title, loading, saved, fallback, playing, failed, replay, close] = copy.rescue
   const panel = useRef<HTMLElement>(null)
 
   useEffect(() => { panel.current?.focus() }, [])
 
   return (
     <section ref={panel} tabIndex={-1} aria-labelledby="family-rescue-title"
-      className="space-y-4 rounded-xl border-2 border-indigo-900 bg-indigo-50 p-5 text-indigo-950 sm:p-7">
+      lang={language} className="guardian-rescue space-y-3">
       <div role="status" aria-atomic="true">
-        <h2 id="family-rescue-title" className="wrap-anywhere text-3xl font-bold">
-          {rescue.displayName ? `${rescue.displayName} — కుటుంబ సందేశం` : 'కుటుంబ సహాయం'}
+        <h2 id="family-rescue-title" className="flex items-center gap-2 wrap-anywhere text-2xl font-semibold">
+          <Icon name="family" />
+          {rescue.displayName ? <><bdi lang="">{rescue.displayName}</bdi> · {title}</> : title}
         </h2>
-        <p className="mt-2 font-semibold">
-          {rescue.loading ? 'సేవ్ చేసిన సందేశం కోసం చూస్తున్నాం…' :
-            rescue.displayName ? 'ముందుగా రికార్డ్ చేసిన సందేశం' : 'మాట సాయం భద్రతా సందేశం'}
-        </p>
+        <p className="mt-2 font-semibold">{rescue.loading ? loading : rescue.displayName ? saved : fallback}</p>
       </div>
-      <p className="whitespace-pre-wrap wrap-anywhere text-2xl font-semibold leading-relaxed">{rescue.message}</p>
-      {rescue.playing && <p role="status">సందేశం వినిపిస్తోంది…</p>}
-      {rescue.failed && <p role="alert">ఆడియో వినిపించలేదు. పై సందేశాన్ని చదవండి లేదా మళ్లీ వినండి.</p>}
-      <p>కుటుంబ సభ్యుడికి ఫోన్ చేయాలంటే, మీ ఫోన్‌లో వారి నంబరుకు మీరే కాల్ చేయండి.</p>
-      <div className="flex flex-wrap gap-3">
+      {rescue.playing && <p role="status">{playing}</p>}
+      {rescue.failed && <p role="alert">{failed}</p>}
+      <div className="guardian-actions">
         <button type="button" disabled={rescue.loading || rescue.playing}
-          className="min-h-14 rounded-lg bg-indigo-900 px-5 py-3 text-xl font-bold text-white disabled:opacity-50"
-          onClick={onRepeat}>సందేశం మళ్లీ వినండి</button>
-        <button type="button" className="min-h-14 rounded-lg border-2 border-indigo-900 px-5 py-3 text-xl font-bold"
+          className="btn btn-primary min-h-12 text-lg"
+          onClick={onRepeat}>{replay}</button>
+        <button type="button" className="btn btn-secondary min-h-12 text-lg"
           onClick={onDismiss}>సందేశాన్ని మూసి కొనసాగించండి</button>
       </div>
+      <p lang={rescue.displayName ? "" : undefined} dir="auto" className="guardian-rescue-message whitespace-pre-wrap wrap-anywhere">{rescue.message}</p>
+      <p>{copy.hangUp}</p>
     </section>
   )
 }

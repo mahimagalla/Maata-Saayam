@@ -1,12 +1,13 @@
 import { requestAnalysis, type AnalysisResult, type TranscriptFragment } from '../speech/analysisApi'
 import { alertId, type AlertNotice, type AlertState, type Threat } from '../alerts/familyLink'
 import { readFamilyVoice, type FamilyVoice } from '../family/familyVoiceStore'
-import { fallbackMessage, playFamilyRescue } from '../family/rescueAudio'
+import { playFamilyRescue } from '../family/rescueAudio'
 import { rememberRecovery, type RecoverySummary } from '../recovery/summary'
 import type { SpeechEvent, SpeechLanguage, SpeechProvider, SpeechSession } from '../speech/provider'
 import { isHighRisk, RiskMonitor, warningCooldownMs, type RiskState } from './riskState'
 import { TranscriptWindow } from './transcriptWindow'
-import { playTeluguWarning } from './warningAudio'
+import { guidance } from './guidance'
+import { playGuidance, playTeluguWarning } from './warningAudio'
 
 type RecognitionState = 'IDLE' | 'STARTING' | 'LISTENING' | 'PAUSED' | 'STOPPED' | 'ENDED' | 'ERROR'
 type AnalysisState = 'IDLE' | 'PENDING' | 'READY' | 'UNAVAILABLE'
@@ -59,15 +60,20 @@ export class GuardianSession {
   private sessionRecovery: RecoverySummary | null = null
   private criticalEvidence = new Set<number>()
   private lastRescueAt = -Infinity
-  private notice?: { id: string; evidence: number[]; state: AlertState }
+  private notices: { id: string; evidence: number[]; state: AlertState }[] = []
 
   constructor(
     private provider: SpeechProvider,
     private onChange: (state: GuardianState) => void,
     private analyze = requestAnalysis,
-    private playWarning = playTeluguWarning,
+    private playWarning: typeof playTeluguWarning = (signal, onPlaying) => this.language === 'te-IN'
+      ? playTeluguWarning(signal, onPlaying)
+      : playGuidance(this.language, guidance[this.language].warning, signal, undefined, undefined, onPlaying),
     private loadVoice = readFamilyVoice,
-    private playRescue = playFamilyRescue,
+    private playRescue: typeof playFamilyRescue = (voice, signal, fallback, ring) => playFamilyRescue(
+      voice, signal, fallback, ring, this.language === 'te-IN' ? undefined
+        : () => playGuidance(this.language, guidance[this.language].fallback, signal),
+    ),
     private notifyFamily: (notice: AlertNotice) => void = () => {},
   ) {}
 
@@ -108,8 +114,9 @@ export class GuardianSession {
     if (isHighRisk(this.state.risk)) void this.announce()
   }
 
-  requestRescue() {
+  requestRescue(language = this.language) {
     if (this.state.rescue) return
+    if (!isMonitoring(this.state.recognition)) this.language = language
     const result = this.state.result
     if (this.state.risk === 'CRITICAL' && result?.recommended_action === 'FAMILY_RESCUE' &&
         Date.now() < (this.window.nextExpiry() ?? 0)) {
@@ -160,6 +167,9 @@ export class GuardianSession {
       case 'microphone-active':
         this.update({ microphoneActive: true })
         break
+      case 'microphone-inactive':
+        this.update({ microphoneActive: false })
+        break
       case 'transcript': {
         const latest = this.window.latestId()
         const next = this.window.append(event.final, Date.now(), event.finalSegments)
@@ -183,6 +193,7 @@ export class GuardianSession {
       this.expiryTimer = setTimeout(() => this.expire(), Math.max(0, expiry - Date.now()))
     }
     const liveIds = new Set(fragments.map((fragment) => fragment.id))
+    this.notices = this.notices.filter((notice) => notice.evidence.some((id) => liveIds.has(id)))
     const previousEvidence = this.state.result?.evidence_fragment_ids ?? []
     if (previousEvidence.some((id) => !liveIds.has(id)) || !fragments.length) {
       this.risk.invalidate()
@@ -221,7 +232,7 @@ export class GuardianSession {
       const ids = result.evidence_fragment_ids ?? []
       const fresh = allowWarning && ids.some((id) => id > this.evaluatedThrough)
       this.evaluatedThrough = Math.max(this.evaluatedThrough, fragments.at(-1)?.id ?? 0)
-      const shouldWarn = this.risk.assess(result.recommended_action, now, ids, fresh)
+      const newEpisode = this.risk.assess(result.recommended_action, now, ids, fresh)
       if (fresh) this.sessionRecovery = rememberRecovery(this.sessionRecovery, result)
       this.update({ result, risk: this.risk.state, analysis: 'READY' })
       if (result.recommended_action === 'FAMILY_RESCUE' && this.risk.state === 'CRITICAL') {
@@ -234,9 +245,9 @@ export class GuardianSession {
           this.openRescue(play)
         }
         if (fresh) this.reportEpisode(ids, result, opensRescue || (continuing && this.state.rescue) ? 'rescue' : 'critical')
-      } else if (shouldWarn && !this.state.rescue) {
+      } else if (newEpisode && result.recommended_action === 'SPOKEN_WARNING') {
         this.reportEpisode(ids, result, 'warning')
-        void this.announce()
+        if (!this.state.rescue && this.risk.canPlayWarning(now)) void this.announce()
       }
     }).catch(() => {
       if (this.request?.controller === controller) this.update({ analysis: 'UNAVAILABLE' })
@@ -248,16 +259,18 @@ export class GuardianSession {
 
   private reportEpisode(ids: number[], result: AnalysisResult, state: AlertState) {
     try {
-      const prior = this.notice
-      const continuing = prior && ids.some((id) => prior.evidence.includes(id))
-      const evidence = continuing ? [...new Set([...prior.evidence, ...ids])] : ids
-      if (continuing && (prior.state === state || prior.state === 'rescue' ||
+      const index = this.notices.findIndex((notice) => ids.some((id) => notice.evidence.includes(id)))
+      const prior = this.notices[index]
+      const evidence = prior ? [...new Set([...prior.evidence, ...ids])] : ids
+      if (prior && (prior.state === state || prior.state === 'rescue' ||
           (prior.state === 'critical' && state === 'warning'))) {
         prior.evidence = evidence
         return
       }
-      const id = continuing ? prior.id : alertId()
-      this.notice = { id, state, evidence }
+      const id = prior?.id ?? alertId()
+      const notice = { id, state, evidence }
+      if (prior) this.notices[index] = notice
+      else this.notices.push(notice)
       const categories = result.detected_signals.map((signal) => signal.category)
       const preferred: Threat[] = ['legal_threat', 'financial_manipulation', 'credential_theft', 'coercion',
         'parcel_scam', 'authority_impersonation', 'secrecy_isolation', 'urgency']
@@ -268,9 +281,11 @@ export class GuardianSession {
   private async announce() {
     if (this.playback || !isMonitoring(this.state.recognition)) return
     const controller = this.beginPlayback()
-    this.update({ warningPlaying: true, warningFailed: false })
+    this.update({ warningPlaying: false, warningFailed: false })
     try {
-      await this.playWarning(controller.signal)
+      await this.playWarning(controller.signal, (playing) => {
+        if (this.playback === controller) this.update({ warningPlaying: playing })
+      })
     } catch {
       if (this.playback === controller) this.update({ warningFailed: true })
     } finally {
@@ -282,14 +297,14 @@ export class GuardianSession {
   }
 
   private openRescue(play: boolean) {
-    const opened = { displayName: null, message: fallbackMessage, loading: true, playing: false, failed: false }
+    const opened = { displayName: null, message: guidance[this.language].fallback, loading: true, playing: false, failed: false }
     this.update({ rescue: opened })
     if (play) void this.runRescue(true)
     else {
       void this.getVoice().then((voice) => {
         if (this.state.rescue !== opened) return
         this.familyVoice = voice
-        this.updateRescue({ loading: false, displayName: voice?.displayName ?? null, message: voice?.message ?? fallbackMessage })
+        this.updateRescue({ loading: false, displayName: voice?.displayName ?? null, message: voice?.message ?? guidance[this.language].fallback })
       })
     }
   }
@@ -310,12 +325,12 @@ export class GuardianSession {
       this.updateRescue({
         loading: false, playing: true, failed: false,
         displayName: this.familyVoice?.displayName ?? null,
-        message: this.familyVoice?.message ?? fallbackMessage,
+        message: this.familyVoice?.message ?? guidance[this.language].fallback,
       })
       await this.playRescue(this.familyVoice, controller.signal, () => {
         if (this.playback !== controller) return
         this.familyVoice = null
-        this.updateRescue({ displayName: null, message: fallbackMessage })
+        this.updateRescue({ displayName: null, message: guidance[this.language].fallback })
       }, first)
     } catch {
       if (this.playback === controller) this.updateRescue({ failed: true })
@@ -388,7 +403,7 @@ export class GuardianSession {
     this.sessionRecovery = null
     this.criticalEvidence.clear()
     this.lastRescueAt = -Infinity
-    this.notice = undefined
+    this.notices = []
     this.window = new TranscriptWindow()
     this.risk = new RiskMonitor()
     this.evaluatedThrough = 0

@@ -29,7 +29,7 @@ export class TranscriptWindow {
     if (segments) {
       // Web Speech finalized segments are cumulative and immutable within a stream.
       const fresh = segments.slice(this.segmentCount)
-      this.segmentCount = segments.length
+      this.segmentCount = Math.max(this.segmentCount, segments.length)
       return this.add(fresh, now)
     }
     const cumulative = snapshot.trim()

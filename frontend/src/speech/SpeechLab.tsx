@@ -3,9 +3,10 @@ import { languages, type SpeechLanguage, type SpeechProvider } from './provider'
 import { useMicrophonePermission } from './useMicrophonePermission'
 import { useSpeechSession } from './useSpeechSession'
 import { TranscriptAnalysis } from './TranscriptAnalysis'
+import { Icon, ScreenNav } from '../ui/Design'
 
-const buttonStyle = 'rounded border border-teal-800 px-4 py-2 text-teal-900 disabled:opacity-50'
-const primaryButton = 'rounded bg-teal-800 px-4 py-2 text-white disabled:opacity-50'
+const buttonStyle = 'btn btn-secondary'
+const primaryButton = 'btn btn-primary'
 
 const errors: Record<string, string> = {
   'not-allowed': 'Microphone access was blocked. Check the site and device microphone settings.',
@@ -34,18 +35,20 @@ export function SpeechLab({ provider }: { provider: SpeechProvider }) {
   const [mode, setMode] = useState<'live' | 'sample'>('live')
 
   return (
-    <main className="mx-auto max-w-3xl px-6 py-10 text-lg text-slate-900">
-      <a href="./" className="text-teal-800 underline">Back to Maata-Saayam</a>
-      <h1 className="mt-5 text-4xl font-bold">Speech Lab</h1>
-
-      <fieldset className="mt-6">
+    <main lang="en" className="page page-wide text-lg">
+      <ScreenNav />
+      <header className="hero">
+        <h1 className="flex items-center gap-3 text-4xl font-bold"><Icon name="lab" /> Speech Lab</h1>
+        <p className="mt-2">Check live speech recognition or analyze a sample transcript.</p>
+      </header>
+      <fieldset className="surface mt-6">
         <legend className="font-semibold">Test mode</legend>
         <div className="flex flex-wrap gap-x-6">
-          <label className="flex items-center gap-2 py-2">
+          <label className="flex min-h-12 cursor-pointer items-center gap-2 py-2">
             <input type="radio" name="speech-mode" checked={mode === 'live'} onChange={() => setMode('live')} />
             Live microphone
           </label>
-          <label className="flex items-center gap-2 py-2">
+          <label className="flex min-h-12 cursor-pointer items-center gap-2 py-2">
             <input type="radio" name="speech-mode" checked={mode === 'sample'} onChange={() => setMode('sample')} />
             Sample transcript
           </label>
@@ -69,7 +72,7 @@ function LiveRecognition({ provider }: { provider: SpeechProvider }) {
       : permission
 
   return (
-    <section aria-labelledby="live-title" className="mt-5 space-y-4 rounded-lg border border-slate-300 p-5">
+    <section aria-labelledby="live-title" className="surface mt-5 space-y-4">
       <h2 id="live-title" className="text-2xl font-semibold">Live speech recognition</h2>
       <p id="microphone-notice">
         Starting activates your microphone. Your browser may send audio to its speech service.
@@ -81,7 +84,7 @@ function LiveRecognition({ provider }: { provider: SpeechProvider }) {
       <div className="flex flex-wrap items-center gap-3">
         <label htmlFor="speech-language" className="font-semibold">Recognition language</label>
         <select id="speech-language" value={language} disabled={busy}
-          className="rounded border border-slate-400 bg-white p-2"
+          className="field"
           onChange={(event) => {
             setLanguage(event.target.value as SpeechLanguage)
             speech.clear()
@@ -125,7 +128,7 @@ function Transcript({ title, value, language, announce }: {
     <div>
       <h3 className="font-semibold">{title}</h3>
       <div aria-live={announce ? 'polite' : undefined}
-        className="mt-1 min-h-14 whitespace-pre-wrap wrap-anywhere rounded bg-slate-100 p-3">
+        className="transcript-paper mt-1 min-h-14 whitespace-pre-wrap wrap-anywhere p-3">
         {value ? <span lang={language}>{value}</span> : 'No text yet.'}
       </div>
     </div>
@@ -142,7 +145,7 @@ function SampleTranscript() {
   }, [])
 
   return (
-    <section aria-labelledby="sample-title" className="mt-5 space-y-4 rounded-lg border border-slate-300 p-5">
+    <section aria-labelledby="sample-title" className="surface mt-5 space-y-4">
       <h2 id="sample-title" className="text-2xl font-semibold">Sample transcript testing</h2>
       <p id="sample-notice">Use a scripted sample or paste test text. This mode uses text only and keeps it in this tab’s memory.</p>
       <div className="flex flex-wrap gap-3">
@@ -154,7 +157,7 @@ function SampleTranscript() {
       <label htmlFor="sample-transcript" className="block font-semibold">Sample transcript</label>
       <textarea id="sample-transcript" rows={7} value={text} aria-describedby="sample-notice"
         autoComplete="off" spellCheck={false} onChange={(event) => setText(event.target.value)}
-        className="w-full rounded border border-slate-400 p-3" />
+        className="field transcript-paper w-full" />
       <TranscriptAnalysis transcript={text} language="auto" source="Sample or pasted text" />
     </section>
   )

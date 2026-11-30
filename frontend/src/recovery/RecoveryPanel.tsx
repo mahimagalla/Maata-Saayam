@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { playTeluguMessage } from '../guardian/warningAudio'
+import { playGuidance, playTeluguMessage } from '../guardian/warningAudio'
+import type { SpeechLanguage } from '../speech/provider'
+import { recoveryGuidance } from './recoveryGuidance'
 import { recoveryReasons, type RecoverySummary } from './summary'
+import { Icon, ScreenNav } from '../ui/Design'
 
 export const recoveryAudioUrl = '/audio/telugu-recovery-guidance.wav'
 export const recoveryAudioText = 'ఓటీపీ, పిన్, బ్యాంకు వివరాలు ఎవరికీ చెప్పకండి. ఇక డబ్బు పంపకండి. నమ్మకమైన కుటుంబ సభ్యుడికి మీరే ఫోన్ చేయండి. డబ్బు పంపినా, బ్యాంకు వివరాలు చెప్పినా, వెంటనే బ్యాంకు అధికారిక నంబరుకు ఫోన్ చేయండి. ఆర్థిక సైబర్ మోసం గురించి తెలియజేయడానికి ఒకటి తొమ్మిది మూడు సున్నాకి ఫోన్ చేయండి.'
@@ -10,9 +13,10 @@ const titles = {
   warning: 'మోసం జరిగే అవకాశం ఉంది',
   critical: 'తీవ్ర హెచ్చరిక వచ్చింది',
 }
-const button = 'inline-flex min-h-14 items-center justify-center rounded-lg px-5 py-3 text-xl font-bold'
-
-export function RecoveryPanel({ summary, onDismiss }: { summary: RecoverySummary; onDismiss: () => void }) {
+export function RecoveryPanel({ summary, onDismiss, language = 'te-IN', simulation = false }: {
+  summary: RecoverySummary; onDismiss: () => void; language?: SpeechLanguage; simulation?: boolean
+}) {
+  const copy = language === 'te-IN' ? undefined : recoveryGuidance[language]
   const heading = useRef<HTMLHeadingElement>(null)
   const playback = useRef<AbortController | null>(null)
   const [audio, setAudio] = useState<'idle' | 'playing' | 'failed'>('idle')
@@ -33,7 +37,8 @@ export function RecoveryPanel({ summary, onDismiss }: { summary: RecoverySummary
     playback.current = controller
     setAudio('playing')
     try {
-      await playTeluguMessage(recoveryAudioText, recoveryAudioUrl, controller.signal)
+      if (copy) await playGuidance(language, copy.spoken, controller.signal, undefined, 40_000)
+      else await playTeluguMessage(recoveryAudioText, recoveryAudioUrl, controller.signal)
       if (!controller.signal.aborted) setAudio('idle')
     } catch {
       if (!controller.signal.aborted) setAudio('failed')
@@ -42,40 +47,78 @@ export function RecoveryPanel({ summary, onDismiss }: { summary: RecoverySummary
     }
   }
 
+  const reporting = (dial: string, portal: string) => simulation
+    ? <p lang="en" className="font-semibold">Simulation only. No call is placed and no report is sent.</p>
+    : <div className="actions-mobile flex flex-wrap gap-3">
+        <a href="tel:1930" className="btn btn-primary"><Icon name="phone" />{dial}</a>
+        <a href="https://cybercrime.gov.in/" target="_blank" rel="noopener noreferrer" className="btn btn-secondary">{portal}</a>
+      </div>
+
+  if (copy) return (
+    <main lang={language} className="page recovery-page space-y-5">
+      {!simulation && <ScreenNav lang={language} label={copy.home} />}
+      <header className="surface safe space-y-3">
+        <h1 ref={heading} tabIndex={-1} className="text-3xl font-bold">{copy.titles[summary.level]}</h1>
+        <p>{copy.stopped}</p>
+      </header>
+      {summary.reasons.length > 0 && <section aria-labelledby="recovery-reasons" className="surface space-y-3">
+        <h2 id="recovery-reasons" className="text-xl font-bold">{copy.why}</h2>
+        <ul className="list-disc space-y-2 pl-6">
+          {summary.reasons.map((reason) => <li key={reason}>{copy.reasons[reason]}</li>)}
+        </ul>
+      </section>}
+      <p>{copy.uncertainty}</p>
+      <section className="surface space-y-3" aria-labelledby="recovery-next">
+        <h2 id="recovery-next" className="text-2xl font-bold">{copy.next}</h2>
+        <p>{copy.safety}</p>
+        <button type="button" className="btn btn-primary" disabled={audio === 'playing'} onClick={() => void listen()}>
+          <Icon name="audio" />{copy.listen}
+        </button>
+        {audio === 'playing' && <p role="status">{copy.playing}</p>}
+        {audio === 'failed' && <p role="alert">{copy.failed}</p>}
+      </section>
+      <section className="surface caution space-y-3" aria-label={copy.portal}>
+        <p>{copy.bank}</p>
+        <p>{copy.report}</p>
+        {reporting(copy.dial, copy.portal)}
+      </section>
+      <button type="button" onClick={onDismiss} className="btn btn-secondary">{copy.back}</button>
+    </main>
+  )
+
   return (
-    <main lang="te" className="mx-auto max-w-3xl space-y-6 px-5 py-8 text-lg text-slate-950">
-      <h1 ref={heading} tabIndex={-1} className="text-3xl font-bold">{titles[summary.level]}</h1>
-      <p>మైక్రోఫోన్ పర్యవేక్షణ ఆగింది. ఫోన్ కాల్ ఇంకా కొనసాగుతుంటే మీరే పెట్టేయండి.</p>
-      {summary.reasons.length > 0 && <section aria-labelledby="recovery-reasons" className="space-y-2">
+    <main lang="te" className="page recovery-page space-y-5 text-lg">
+      {!simulation && <ScreenNav />}
+      {simulation && <p lang="en" className="font-semibold">Demo Sandbox · Post-call recovery</p>}
+      <header className="surface safe space-y-3">
+        <h1 ref={heading} tabIndex={-1} className="flex items-center gap-3 text-3xl font-bold"><Icon name="heart" />{titles[summary.level]}</h1>
+        <p>మైక్రోఫోన్ పర్యవేక్షణ ఆగింది. ఫోన్ కాల్ ఇంకా కొనసాగుతుంటే మీరే పెట్టేయండి.</p>
+      </header>
+      {summary.reasons.length > 0 && <section aria-labelledby="recovery-reasons" className="surface space-y-3">
         <h2 id="recovery-reasons" className="text-xl font-bold">ఎందుకు జాగ్రత్త చెప్పాం?</h2>
         <ul className="list-disc space-y-2 pl-6">
           {summary.reasons.map((reason) => <li key={reason}>{recoveryReasons[reason]}</li>)}
         </ul>
       </section>}
-      <p>ఇవి జాగ్రత్త పడాల్సిన సూచనలు మాత్రమే. మోసం జరిగిందని రుజువు కాదు.</p>
-      <section aria-labelledby="recovery-next" className="space-y-3 rounded-xl border border-teal-700 bg-teal-50 p-5">
+      <p className="text-base">ఇవి జాగ్రత్త పడాల్సిన సూచనలు మాత్రమే. మోసం జరిగిందని రుజువు కాదు.</p>
+      <section aria-labelledby="recovery-next" className="surface space-y-3">
         <h2 id="recovery-next" className="text-2xl font-bold">ఇప్పుడు ఏం చేయాలి?</h2>
         <p>ఓటీపీ, పిన్ లేదా బ్యాంకు వివరాలు ఎవరికీ చెప్పకండి. ఇక డబ్బు పంపకండి.</p>
-        <p>మీకు తెలిసిన నంబరుతో కుటుంబ సభ్యుడికి లేదా బ్యాంకు అధికారిక నంబరుకు మీరే ఫోన్ చేయండి.</p>
-        <button type="button" className={button + ' bg-teal-800 text-white disabled:opacity-60'}
-          disabled={audio === 'playing'} onClick={() => void listen()}>సూచనలు వినండి</button>
+        <p className="flex items-start gap-2 font-semibold"><Icon name="family" />మీకు తెలిసిన నంబరుతో కుటుంబ సభ్యుడికి లేదా బ్యాంకు అధికారిక నంబరుకు మీరే ఫోన్ చేయండి.</p>
+        <button type="button" className="btn btn-primary"
+          disabled={audio === 'playing'} onClick={() => void listen()}><Icon name="audio" />సూచనలు వినండి</button>
         {audio === 'playing' && <p role="status">సూచనలు వినిపిస్తున్నాయి…</p>}
         {audio === 'failed' && <p role="alert">ఆడియో వినిపించలేదు. ఇక్కడ ఉన్న సూచనలు చదవండి.</p>}
       </section>
-      <section aria-labelledby="recovery-money" className="space-y-3 rounded-xl border border-amber-700 bg-amber-50 p-5">
+      <section aria-labelledby="recovery-money" className="surface caution space-y-3">
         <h2 id="recovery-money" className="text-2xl font-bold">డబ్బు పంపారా? బ్యాంకు వివరాలు చెప్పారా?</h2>
         <p>అలా అయితే వెంటనే మీ బ్యాంకు అధికారిక మోసాల సహాయ నంబరుకు ఫోన్ చేయండి. ఆలస్యం చేయకుండా ఫిర్యాదు చేయండి.</p>
         <p>భారతదేశంలో ఆర్థిక సైబర్ మోసం జరిగిందని అనుమానం ఉంటే 1930కి తెలియజేయవచ్చు. అనుమానాస్పద కాల్ గురించి అధికారిక వెబ్‌సైట్‌లో కూడా ఫిర్యాదు చేయవచ్చు.</p>
-        <div className="flex flex-wrap gap-3">
-          <a href="tel:1930" className={button + ' bg-amber-950 text-white'}>1930కి ఫోన్ చేయండి</a>
-          <a href="https://cybercrime.gov.in/" target="_blank" rel="noopener noreferrer"
-            className={button + ' border border-amber-950'}>అధికారిక ఫిర్యాదు వెబ్‌సైట్</a>
-        </div>
+        {reporting('1930కి ఫోన్ చేయండి', 'అధికారిక ఫిర్యాదు వెబ్‌సైట్')}
       </section>
-      <button type="button" onClick={onDismiss} className={button + ' border border-teal-800 text-teal-950'}>
-        పర్యవేక్షణ తెరకు తిరిగి వెళ్ళండి
+      <button type="button" onClick={onDismiss} className="btn btn-secondary" lang={simulation ? 'en' : undefined}>
+        {simulation ? 'Restart the demo' : 'పర్యవేక్షణ తెరకు తిరిగి వెళ్ళండి'}
       </button>
-      <a href="./" className="inline-flex min-h-14 items-center px-4 text-teal-800 underline">ముఖ్య తెరకు వెళ్ళండి</a>
     </main>
   )
 }

@@ -1,6 +1,8 @@
 """Curated aliases. Keep negations explicit and only add equivalents."""
 
 ALIASES: dict[str, tuple[str, ...]] = {
+    "call": ("कॉल",),
+    "phone": ("फोन", "फ़ोन"),
     "OTP": ("otp", "o t p", "ot p", "ఓటీపీ", "ఓటిపి", "ఓటిపీ", "ఓ టీ పీ", "ఒటిపి", "ओटीपी", "ओ टी पी"),
     "KYC": ("kyc", "k y c", "కేవైసీ", "కేవైసి", "కే వై సీ", "केवाईसी", "के वाई सी"),
     "account": ("acct", "అకౌంట్", "అకౌంటు", "అకౌంట్లో", "ఖాతా", "ఖాతాలో", "खाता", "खाते", "अकाउंट", "अकाउन्ट", "acount", "akount"),

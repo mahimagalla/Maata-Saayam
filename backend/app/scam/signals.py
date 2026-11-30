@@ -71,7 +71,46 @@ CLAIM = r"(?:i am|i'm|we are|we're|this is|calling from|speaking from|నేన�
 ROLE_PREFIX = r"(?: a| an| the| with| from| senior| investigating){0,4} "
 SPEAKING = r"(?:speaking|calling|మాట్లాడుతున్నాను|మాట్లాడుతున్నాం|बोल रहा हूं|बोल रहा हूँ|बोल रही हूँ|bol raha hoon|bol rahi hoon)"
 
+HI_ARREST = (r"(?:आपको|तुम्हें|तुमको|aapko|tumhe) (?:अब )?(?:arrest|अरेस्ट) "
+             r"(?:कर (?:लिया जाएगा|दिया जाएगा|लेंगे|देंगे|दूँगा|दूंगा)|किया जाएगा"
+             r"|kar (?:liya jayega|diya jayega|denge|lenge|dunga))")
+HI_DIGITAL = r"(?:आप|तुम|aap|tum) digital (?:arrest|अरेस्ट) (?:में (?:हैं|हो)|के तहत (?:हैं|हो)|mein (?:hain|ho))"
+HI_HANG = (r"(?:call|phone) (?:काटेंगे|काटोगे|काटा|काट (?:देंगे|दोगे|दिया)"
+           r"|(?:कट|hang up|end) (?:किया|करेंगे|करोगे|कर दिया|kiya|karoge)|kaat(?:enge|oge|a)|kaat diya)")
+HI_ROLE = r"(?:police|cbi)(?: (?:officer|inspector|department|station|थाने?|इंस्पेक्टर))?"
+HI_SELF = r"(?:मैं|हम|main|hum)"
+HI_ORDER = r"(?:करो|करें|करिए|कीजिए|कर दीजिए|कर दो|करना होगा|karo|kariye|kar do)"
+HI_REQUEST = rf"(?:tell|(?:share|send|give) {HI_ORDER}|बता (?:सकते हैं|सकती हैं|दीजिए|दो)|दे दो|दीजिए|बोलिए|बोलो)"
+HI_TARGET = r"(?:anyone|family|घर (?:वालों|में)|दोस्तों|किसी से)"
+HI_SECRECY = rf"{HI_TARGET}(?: (?:को|से))?(?: (?:यह|ये|इस|बात|call|के बारे में)){{0,6}} (?:do not tell|not (?:tell|बोलना|बोलिए|बोलो)|बात not करना)"
+HI_CONTROL = r"(?:call|phone) (?:not (?:काटो|काटना|काटिए|रखो|रखना|रखिए|hang up करना|hang up करो|hang up करें|kaatna)|(?:hang up|कट) not (?:करना|करो|करें|करिए|karna|karo))"
+
 RULES = (
+    rule("legal_threat", "high", rf"{HI_ARREST}|{HI_DIGITAL}",
+         "The speaker directs an arrest claim or threat at the recipient.", kind="direct_arrest"),
+    rule("legal_threat", "high",
+         rf"arrest से बचने के लिए (?:immediately )?{FUNDS} (?:send|transfer {HI_ORDER})",
+         "The payment demand is tied to avoiding arrest.", kind="payment_threat"),
+    rule("authority_impersonation", "medium",
+         rf"{HI_SELF} {HI_ROLE} (?:से|se) (?:बोल (?:रहा|रही|रहे) (?:हूँ|हूं|हैं)|bol (?:raha|rahi|rahe) (?:hoon|hun|hain))",
+         "The speaker says they are calling on behalf of an authority.", kind="authority_origin"),
+    rule("authority_impersonation", "medium", rf"{HI_SELF} {HI_ROLE} (?:हूँ|हूं|हैं|hoon|hun|hain)",
+         "The speaker states an authority role.", kind="authority_identity"),
+    rule("financial_manipulation", "high",
+         rf"{FUNDS} (?:इसी |इस )?safe account (?:में|मे|mein|पर) (?:send|transfer {HI_ORDER})"
+         rf"|(?:इसी |इस )?safe account (?:में|मे|mein|पर) {FUNDS} (?:send|transfer {HI_ORDER})",
+         "The speaker directs a transfer to a supposedly safe account.", kind="safe_account"),
+    rule("financial_manipulation", "high",
+         rf"(?:immediately (?:अपने |सारे )?{FUNDS}|{FUNDS} immediately) (?:transfer|send|deposit) {HI_ORDER}"
+         rf"|{FUNDS} (?:transfer|send|deposit) (?:करना होगा|करने होंगे|karna hoga)",
+         "An urgent or compelled transfer reinforces another pressure signal.", kind="urgent_transfer"),
+    rule("credential_theft", "high",
+         rf"(?:(?:अपना|आपका|मुझे|हमें|apna|mujhe) )?{SECRET} (?:मुझे |हमें |mujhe )?{HI_REQUEST}",
+         "The speaker asks for a one-time code or other banking credential.", kind="credential_request"),
+    rule("secrecy_isolation", "medium", HI_SECRECY,
+         "The speaker asks the recipient to keep the conversation secret.", directive=True),
+    rule("coercion", "high", HI_CONTROL,
+         "The speaker pressures the recipient to keep the call open.", directive=True, kind="call_control"),
     rule("authority_impersonation", "medium",
          rf"(?:calling from|speaking from){ROLE_PREFIX}{AUTHORITY}"
          rf"|{AUTHORITY}(?: officer| department| station| se| से| నుంచి| నుండి){{0,3}} {SPEAKING}"
@@ -154,6 +193,23 @@ COMPLETED_DIRECTIVE = re.compile(rf"(?<!\S)(?:{HIDE}{GAP}{TARGET}|{TARGET}{GAP}{
 NEXT_DIRECTIVE = re.compile(rf"^(?:{HIDE}{GAP}{TARGET}|{CALL_CONTROL}|{PROHIBITION} (?:{PAY}|{REQUEST}))(?!\S)")
 
 
+HI_DISCONNECT = rule(
+    "coercion", "high",
+    rf"(?:अगर|यदि|agar)(?: (?:आप|तुम|aap|tum))?(?: (?:यह|ये|इस|अपना|yeh|ye|is))? "
+    rf"{HI_HANG} (?:तो |toh? )?{HI_ARREST}",
+    "Arrest is threatened as a consequence of ending the call.", kind="disconnect_threat",
+)
+DISCONNECT_RULES = (DISCONNECT, HI_DISCONNECT)
+HI_REPORT = re.compile(
+    r"(?<!\S)(?:उसने|उन्होंने|कॉलर ने|phone करने वाले ने|स्कैमर ने|police ने|usne) "
+    r"(?:कहा|बताया|पूछा|बोला|kaha)(?!\S)"
+)
+HI_REPORT_INTRO = re.compile(r"(?:कहा|बताया|पूछा|बोला|kaha)(?: कि)?$")
+HI_CONDITIONAL = re.compile(r"(?<!\S)(?:अगर|यदि|agar)(?!\S)")
+HI_INFORMATIONAL = re.compile(r"(?<!\S)(?:क्यों|कैसे|कब|मतलब|समझाइए|kyun|kaise)(?!\S)")
+HI_SAFETY = re.compile(rf"(?<!\S)(?:{SECRET}) (?:[^ ]+ ){{0,4}}(?:not|do not tell|do not share)(?!\S)")
+
+
 def contextual_match(candidate: Rule, text: str, match: re.Match[str]) -> bool:
     after = text[match.end():].strip()
     before = text[:match.start()].strip()
@@ -163,9 +219,14 @@ def contextual_match(candidate: Rule, text: str, match: re.Match[str]) -> bool:
             return False
         if re.match(rf"^(?:(?:your|the|my) )?{SECRET}(?!\S)", after):
             return False  # A non-disclosure instruction about a credential is safety advice.
+        if HI_SAFETY.search(text) and not re.search(r"(?:call|इस बात|ये बात)", match.group()):
+            return False
     if category == "coercion" and BENIGN_HOLD.search(after):
         return False
     if category == "credential_theft":
+        if (HI_INFORMATIONAL.search(text) or (text.startswith("क्या ") and " चाहिए" in text)
+                or HI_SAFETY.search(match.group() + " " + after)):
+            return False
         if INFORMATIONAL.search(match.group()) or OWN_LOGIN.search(after):
             return False
         if re.search(r"(?<!\S)(?:what|where|why|how|whether)(?!\S)", " ".join(before.split()[-4:])):
@@ -210,23 +271,27 @@ def clause_text(tokens: tuple[Token, ...]) -> tuple[str, dict[int, Token], dict[
 
 def extract_cues(transcript: NormalizedTranscript, can_join: Callable[[int, int, int], bool]) -> list[Cue]:
     cues: list[Cue] = []
-    quoted = [(match.start(), match.end()) for match in QUOTED.finditer(transcript.original)]
+    quoted = [(match.start(), match.end()) for pattern in (QUOTED, re.compile(r"“[^”]*”"))
+              for match in pattern.finditer(transcript.original)]
     previous_report = False
     for index, tokens in enumerate(transcript.clauses):
         text, starts, ends = clause_text(tokens)
-        if previous_report or REPORT.search(text):
-            previous_report = bool(REPORT_INTRO.search(text))
+        hindi_report = HI_REPORT.search(text)
+        if previous_report or REPORT.search(text) or hindi_report:
+            previous_report = bool(REPORT_INTRO.search(text) or HI_REPORT_INTRO.search(text)
+                                   or (hindi_report and HI_CONDITIONAL.search(text[hindi_report.end():])))
             continue
         previous_report = False
-        cues.extend(match_rules(transcript, tokens, text, starts, ends, (*RULES, DISCONNECT), quoted, index, index))
+        cues.extend(match_rules(transcript, tokens, text, starts, ends, (*RULES, *DISCONNECT_RULES), quoted, index, index))
         if index + 1 < len(transcript.clauses):
             following = transcript.clauses[index + 1]
             between = transcript.original[tokens[-1].end:following[0].start]
+            following_text = " ".join(token.text for token in following)
             if (re.fullmatch(r"[,\s]*", between) and can_join(tokens[-1].end, following[0].start, 12_000)
-                    and not REPORT.search(" ".join(token.text for token in following))):
+                    and not (REPORT.search(following_text) or HI_REPORT.search(following_text))):
                 joint = tokens + following
                 merged, joint_starts, joint_ends = clause_text(joint)
-                rules = (DISCONNECT, *CONTINUATION_RULES) if INCOMPLETE.search(text) else (DISCONNECT,)
+                rules = (*DISCONNECT_RULES, *CONTINUATION_RULES) if INCOMPLETE.search(text) else DISCONNECT_RULES
                 cues.extend(match_rules(transcript, joint, merged, joint_starts, joint_ends,
                                         rules, quoted, index, index + 1))
     return cues

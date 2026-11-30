@@ -9,6 +9,7 @@ class Recognition {
   interimResults = false
   onstart: (() => void) | null = null
   onaudiostart: (() => void) | null = null
+  onaudioend: (() => void) | null = null
   onresult: ((event: { results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null = null
   onerror: ((event: { error: string }) => void) | null = null
   onnomatch: (() => void) | null = null
@@ -111,4 +112,23 @@ test('aborts without delivering recognition results after cleanup', () => {
   expect(recognition.abort).toHaveBeenCalledOnce()
   expect(recognition.onresult).toBeNull()
   expect(receive).not.toHaveBeenCalled()
+})
+
+test('audio end updates capture status and duplicate or empty snapshots do not postpone silence', () => {
+  vi.useFakeTimers()
+  const { receive, session, recognition } = setup()
+  session.start()
+  recognition.onstart?.()
+  recognition.onaudiostart?.()
+  const finalized = { isFinal: true, 0: { transcript: 'మీ ఓటీపీ చెప్పండి' } }
+  recognition.onresult?.({ results: [finalized] })
+  recognition.onaudioend?.()
+  expect(receive).toHaveBeenLastCalledWith({ type: 'microphone-inactive' })
+  vi.advanceTimersByTime(29_000)
+  recognition.onresult?.({ results: [finalized] })
+  recognition.onresult?.({ results: [] })
+  expect(receive.mock.calls.filter(([event]) => event.type === 'transcript').every(([event]) =>
+    event.type === 'transcript' && event.final === finalized[0].transcript)).toBe(true)
+  vi.advanceTimersByTime(1000)
+  expect(receive).toHaveBeenLastCalledWith({ type: 'error', code: 'no-speech' })
 })

@@ -3,8 +3,21 @@ import { deleteFamilyVoice, readFamilyVoice, saveFamilyVoice, type FamilyVoice }
 import { recordVoice, recordingLimitSeconds } from './recordVoice'
 import { exampleFamilyMessage, playVoiceClip } from './rescueAudio'
 
-const button = 'min-h-12 rounded-lg border border-teal-800 px-4 py-2 font-semibold text-teal-900 disabled:opacity-50'
-const primary = 'min-h-12 rounded-lg bg-teal-800 px-4 py-2 font-semibold text-white disabled:opacity-50'
+import { Icon, ScreenNav } from '../ui/Design'
+
+const button = 'btn btn-secondary'
+const primary = 'btn btn-primary'
+
+function RecordingTime() {
+  const [elapsed, setElapsed] = useState(0)
+  useEffect(() => {
+    const start = performance.now()
+    const timer = window.setInterval(() => setElapsed(Math.min(recordingLimitSeconds,
+      Math.floor((performance.now() - start) / 1000))), 250)
+    return () => window.clearInterval(timer)
+  }, [])
+  return <p className="status-pill critical tabular-nums">గడిచిన సమయం · {elapsed} / {recordingLimitSeconds} సెకన్లు</p>
+}
 
 function recordError(error: unknown) {
   if (error instanceof DOMException) {
@@ -142,11 +155,15 @@ export function FamilySetup() {
   const busy = loading || saving || playing || recordStatus !== 'idle'
 
   return (
-    <main lang="te" className="mx-auto max-w-3xl space-y-6 px-6 py-10 text-lg text-slate-900">
-      <a href="./" className="text-teal-800 underline">మాట సాయంకి తిరిగి వెళ్ళండి</a>
-      <h1 className="text-4xl font-bold">కుటుంబ సందేశం <span lang="en" className="text-xl">Family Setup</span></h1>
-      <p>మీ పెద్దలకు ధైర్యం చెప్పే చిన్న తెలుగు సందేశాన్ని మీ స్వరంతో రికార్డ్ చేయండి.</p>
-      <p id="family-privacy">
+    <main lang="te" className="page space-y-5 text-lg">
+      <ScreenNav />
+      <header className="hero">
+        <h1 className="text-3xl font-bold sm:text-4xl">కుటుంబ సందేశం <span lang="en" className="block pt-2 text-xl">Family Setup</span></h1>
+        <p className="mt-3">మీ పెద్దలకు ధైర్యం చెప్పే చిన్న తెలుగు సందేశాన్ని మీ స్వరంతో రికార్డ్ చేయండి.</p>
+      </header>
+      <section aria-labelledby="record-title" className="surface space-y-4">
+      <h2 id="record-title" className="flex items-center gap-2 text-2xl font-bold"><Icon name="mic" /> మీ స్వర సందేశం</h2>
+      <p id="family-privacy" className="text-base">
         పేరు, సందేశం, ఆడియో ఈ బ్రౌజర్‌లో మాత్రమే నిల్వ అవుతాయి. సర్వర్‌కు పంపము.
         కొత్త సందేశాన్ని సేవ్ చేస్తే పాతది మారుతుంది. ఇక్కడే తొలగించవచ్చు లేదా ఈ సైట్ నిల్వను బ్రౌజర్‌లో క్లియర్ చేయవచ్చు.
       </p>
@@ -154,15 +171,15 @@ export function FamilySetup() {
       <fieldset disabled={busy} className="space-y-3">
         <label htmlFor="family-name" className="block font-semibold">చూపించాల్సిన పేరు</label>
         <input id="family-name" maxLength={60} placeholder="అబ్బాయి" value={displayName}
-          className="w-full rounded border border-slate-400 p-3" onChange={(event) => setDisplayName(event.target.value)} />
+          className="field w-full" onChange={(event) => setDisplayName(event.target.value)} />
         <label htmlFor="family-message" className="block font-semibold">రికార్డింగ్‌లో చెప్పే మాటలు</label>
         <textarea id="family-message" rows={4} maxLength={400} value={message} aria-describedby="family-message-help"
-          className="w-full rounded border border-slate-400 p-3" onChange={(event) => setMessage(event.target.value)} />
+          className="field w-full" onChange={(event) => setMessage(event.target.value)} />
         <p id="family-message-help">మీరు చెప్పిన మాటలనే ఇక్కడ రాయండి. సందేశం వినిపించేటప్పుడు ఈ మాటలు కనిపిస్తాయి.</p>
       </fieldset>
 
       <p id="record-consent">రికార్డ్ ఎంచుకుంటే మైక్రోఫోన్ ఆన్ అవుతుంది. గరిష్ఠంగా {recordingLimitSeconds} సెకన్లు.</p>
-      <div className="flex flex-wrap gap-3">
+      <div className="actions-mobile flex flex-wrap gap-3">
         <button type="button" className={primary} disabled={busy} aria-describedby="record-consent"
           onClick={() => void record()}>{draft || saved ? 'మళ్లీ రికార్డ్ చేయండి' : 'రికార్డ్ చేయండి'}</button>
         {recordStatus === 'recording' && <button type="button" className={button} onClick={() => {
@@ -190,10 +207,12 @@ export function FamilySetup() {
         {recordStatus === 'finishing' && <p>రికార్డింగ్ సిద్ధం చేస్తున్నాం…</p>}
         {notice && <p>{notice}</p>}
       </div>
+      {recordStatus === 'recording' && <RecordingTime />}
       {error && <p role="alert" className="text-red-900">{error}</p>}
+      </section>
 
-      {!loading && <section className="space-y-3 rounded-lg border border-slate-300 p-5" aria-labelledby="saved-family-title">
-        <h2 id="saved-family-title" className="text-2xl font-semibold">సేవ్ చేసిన సందేశం</h2>
+      {!loading && <section className="surface safe space-y-3" aria-labelledby="saved-family-title">
+        <h2 id="saved-family-title" className="flex items-center gap-2 text-2xl font-semibold"><Icon name="audio" /> సేవ్ చేసిన సందేశం</h2>
         {saved ? <>
           <p className="font-semibold">{saved.displayName}</p>
           <p className="whitespace-pre-wrap wrap-anywhere">{saved.message}</p>

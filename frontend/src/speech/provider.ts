@@ -7,7 +7,7 @@ export const languages = {
 export type SpeechLanguage = keyof typeof languages
 
 export type SpeechEvent =
-  | { type: 'listening' | 'microphone-active' | 'ended' }
+  | { type: 'listening' | 'microphone-active' | 'microphone-inactive' | 'ended' }
   | { type: 'transcript'; interim: string; final: string; finalSegments?: readonly string[] }
   | { type: 'error'; code: string }
 

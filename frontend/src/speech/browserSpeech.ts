@@ -11,6 +11,7 @@ interface BrowserRecognition {
   interimResults: boolean
   onstart: (() => void) | null
   onaudiostart: (() => void) | null
+  onaudioend: (() => void) | null
   onresult: ((event: { results: ArrayLike<RecognitionResult> }) => void) | null
   onerror: ((event: { error: string }) => void) | null
   onnomatch: (() => void) | null
@@ -51,11 +52,14 @@ export function browserSpeechProvider(browser: SpeechBrowser | undefined): Speec
       let listening = false
       let stopping = false
       let watchdog: ReturnType<typeof setTimeout> | undefined
+      let previousInterim = ''
+      let previousFinal: string[] = []
 
       function close() {
         closed = true
         clearTimeout(watchdog)
         recognition.onstart = recognition.onaudiostart = recognition.onend = null
+        recognition.onaudioend = null
         recognition.onresult = recognition.onerror = recognition.onnomatch = null
       }
 
@@ -86,6 +90,7 @@ export function browserSpeechProvider(browser: SpeechBrowser | undefined): Speec
         if (!stopping) onEvent({ type: 'listening' })
       }
       recognition.onaudiostart = () => onEvent({ type: 'microphone-active' })
+      recognition.onaudioend = () => onEvent({ type: 'microphone-inactive' })
       recognition.onresult = ({ results }) => {
         const final: string[] = []
         const interim: string[] = []
@@ -93,12 +98,17 @@ export function browserSpeechProvider(browser: SpeechBrowser | undefined): Speec
           const parts = result.isFinal ? final : interim
           parts.push(result[0].transcript)
         }
-        waitForResponse()
+        const interimText = interim.join(' ').trim()
+        const hasNewFinal = final.slice(previousFinal.length).some((part) => part.trim())
+        if (interimText === previousInterim && final.length <= previousFinal.length) return
+        if (final.length > previousFinal.length) previousFinal = final
+        previousInterim = interimText
+        if (interimText || hasNewFinal) waitForResponse()
         onEvent({
           type: 'transcript',
-          final: final.map((part) => part.trim()).join(' ').trim(),
-          interim: interim.map((part) => part.trim()).join(' ').trim(),
-          finalSegments: final,
+          final: previousFinal.map((part) => part.trim()).filter(Boolean).join(' '),
+          interim: interimText,
+          finalSegments: previousFinal,
         })
       }
       recognition.onerror = ({ error }) => fail(error)

@@ -43,7 +43,11 @@ export class RiskMonitor {
       ? evidence.some((id) => this.episode.has(id))
       : isHighRisk(previous)
     if (evidence) this.episode = new Set(evidence)
-    return fresh && !continuing && now - this.warningPlayedAt >= warningCooldownMs
+    return fresh && !continuing
+  }
+
+  canPlayWarning(now: number) {
+    return now - this.warningPlayedAt >= warningCooldownMs
   }
 
   invalidate() {

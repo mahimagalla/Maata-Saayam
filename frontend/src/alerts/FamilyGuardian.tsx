@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { useFamilyLink, familyApi, FamilyApiError, type Credentials, type FamilyAlert } from './familyLink'
 import { AlertNotifications } from './notifications'
 import { playAudio } from '../guardian/warningAudio'
+import { Icon, ScreenNav } from '../ui/Design'
 
-const primary = 'min-h-12 rounded-xl bg-teal-800 px-5 py-3 font-semibold text-white hover:bg-teal-900 disabled:opacity-50'
-const secondary = 'min-h-12 rounded-xl border border-teal-800 px-5 py-3 font-semibold text-teal-900 disabled:opacity-50'
-const field = 'w-full rounded-xl border border-slate-400 bg-white px-4 py-3 text-slate-900'
-const card = 'rounded-2xl border border-slate-200 bg-white p-5 sm:p-7'
+const primary = 'btn btn-primary'
+const secondary = 'btn btn-secondary'
+const field = 'field w-full'
+const card = 'surface'
 const connectionLabels = { unpaired: 'Not paired', connecting: 'Connecting…', connected: 'Connected to server', offline: 'Reconnecting…', revoked: 'Pairing expired or was removed' }
 const protectionLabels = { idle: 'Monitoring is off', listening: 'Listening', caution: 'Caution', warning: 'Warning', critical: 'Critical', unavailable: 'Status unavailable' }
 const threatLabels = {
@@ -24,6 +25,7 @@ const errors: Record<string, string> = {
   already_paired: 'This device is already paired.',
   alert_changed: 'The alert was updated. Review it before acknowledging.',
   unknown_alert: 'This alert is no longer available.',
+  ack_unconfirmed: 'Acknowledgement was not confirmed. Check the alert after reconnecting.',
 }
 const elderErrors: Record<string, string> = {
   invalid_code: 'కోడ్ తప్పుగా ఉంది లేదా ఇప్పటికే వాడారు. కొత్త కోడ్ అడగండి.',
@@ -113,7 +115,9 @@ export function FamilyGuardian({ initialRole = 'family' }: { initialRole?: 'fami
   }, [alertList, connected, isFamily, sound])
 
   function changeDevice(next: Credentials | null) {
-    if (!setDevice(next)) setError('Browser storage is unavailable. Pairing will last only while this page stays open.')
+    if (!setDevice(next)) setError(elderView
+      ? 'ఈ బ్రౌజర్‌లో జత వివరాలు సేవ్ కాలేదు. ఈ పేజీ తెరిచి ఉన్నంతసేపే జత ఉంటుంది.'
+      : 'Browser storage is unavailable. Pairing will last only while this page stays open.')
   }
 
   async function run(work: () => Promise<void>) {
@@ -173,30 +177,34 @@ export function FamilyGuardian({ initialRole = 'family' }: { initialRole?: 'fami
   }
 
   const elderView = credentials ? !isFamily : role === 'elder'
+  const invalidPhone = Boolean(phone.trim() && !/^\+?\d{7,15}$/.test(phone.trim()))
   return (
-    <main lang={elderView ? 'te' : 'en'} className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 sm:px-6">
-      <div className="mx-auto max-w-4xl space-y-5">
-        <a className="text-teal-800 underline" href={elderView ? '?view=live-guardian' : './'}>{elderView ? 'ప్రత్యక్ష రక్షణకు తిరిగి వెళ్ళండి' : 'Back to Maata-Saayam'}</a>
-        <header className="rounded-3xl bg-teal-950 p-6 text-white sm:p-9">
+    <main lang={elderView ? 'te' : 'en'} className="page page-wide">
+      <div className="space-y-5">
+        <ScreenNav href={elderView ? '?view=live-guardian' : './'} lang={elderView ? 'te' : 'en'}
+          label={elderView ? 'ప్రత్యక్ష రక్షణకు తిరిగి వెళ్ళండి' : 'Back to Maata-Saayam'} />
+        <header className="hero">
+          <span aria-hidden="true" className="mb-2 inline-flex rounded-xl bg-white/10 p-3"><Icon name="family" /></span>
           <p lang="te" className="font-semibold text-teal-200">కుటుంబ రక్షణ</p>
           <h1 className="mt-2 text-3xl font-bold sm:text-5xl">{elderView ? 'కుటుంబ పరికరం జత' : 'Family Guardian'}</h1>
           <p className="mt-3 max-w-xl text-teal-100">{elderView ? 'తీవ్ర హెచ్చరికలను పంచుకోవడానికి కుటుంబ సభ్యుడి పరికరాన్ని జత చేయండి.' : 'Pair two devices to receive serious scam alerts and check in with your elder.'}</p>
         </header>
         {(error || state.error) && <p role="alert" className="rounded-xl bg-red-50 p-4 font-medium text-red-950">
-          {error || errors[state.error] || 'The server did not accept the last action. Try again.'}
+          {error || (elderView ? elderErrors[state.error] ?? 'చివరి చర్య పూర్తి కాలేదు. మళ్లీ ప్రయత్నించండి.'
+            : errors[state.error] ?? 'The server did not accept the last action. Try again.')}
         </p>}
 
-        {!credentials && <section className={card} aria-label="Pair family devices">
+        {!credentials && <section className={card} aria-label={elderView ? 'కుటుంబ పరికరాన్ని జత చేయండి' : 'Pair family devices'}>
           <fieldset disabled={busy} className="space-y-4">
             <legend className="text-xl font-bold">{elderView ? 'ఇది ఎవరి పరికరం?' : 'Which device is this?'}</legend>
             <div className="flex flex-wrap gap-4">
-              <label className="py-2"><input type="radio" name="role" checked={role === 'family'} onChange={() => { setRole('family'); setPreview(null) }} /> Family device</label>
+              <label className="py-2"><input type="radio" name="role" checked={role === 'family'} onChange={() => { setRole('family'); setPreview(null) }} /> {elderView ? 'కుటుంబ సభ్యుడి పరికరం' : 'Family device'}</label>
               <label lang="te" className="py-2"><input type="radio" name="role" checked={role === 'elder'} onChange={() => { setRole('elder'); setPreview(null) }} /> పెద్దల పరికరం</label>
             </div>
             <label className="block font-semibold" htmlFor="pair-name">{role === 'family' ? 'Your display name' : 'మీ పేరు'}</label>
             <input id="pair-name" value={name} maxLength={60} className={field} onChange={(event) => setName(event.target.value)} />
             {role === 'family' ? <button type="button" className={primary} disabled={!name.trim()} onClick={startFamily}>Generate pairing code</button> : <>
-              <label className="block font-semibold" htmlFor="pair-code">జత చేసే కోడ్ · Pairing code</label>
+              <label className="block font-semibold" htmlFor="pair-code">జత చేసే కోడ్</label>
               <input id="pair-code" value={code} maxLength={17} autoComplete="off" spellCheck={false} className={field}
                 onChange={(event) => { setCode(event.target.value); setPreview(null); setConsent(false) }} />
               <p className="text-base text-slate-700">మీ కుటుంబ సభ్యుడు ఇచ్చిన కోడ్‌ను నమోదు చేయండి లేదా ఫోన్ కెమెరాతో వారి QR కోడ్‌ను స్కాన్ చేయండి.</p>
@@ -204,25 +212,31 @@ export function FamilyGuardian({ initialRole = 'family' }: { initialRole?: 'fami
                 onClick={() => void run(async () => setPreview(await familyApi<Preview>('inspect', { code: normalizeCode(code) })))}>కుటుంబ పేరును చూడండి</button>}
               {preview && <div className="space-y-3 rounded-xl bg-teal-50 p-4">
                 <p role="status"><strong className="wrap-anywhere">{preview.family_name}</strong> ఈ పరికరంతో జత అవుతారు.</p>
-                <label htmlFor="elder-phone" className="block font-semibold">మీ ఫోన్ నంబరు · Optional</label>
-                <input id="elder-phone" type="tel" autoComplete="off" value={phone} maxLength={16} className={field} onChange={(event) => setPhone(event.target.value)} />
+                <label htmlFor="elder-phone" className="block font-semibold">మీ ఫోన్ నంబరు (ఇవ్వాలనుకుంటే)</label>
+                <input id="elder-phone" type="tel" autoComplete="off" aria-invalid={invalidPhone} aria-describedby={invalidPhone ? "elder-phone-error" : undefined} value={phone} maxLength={16} className={field} onChange={(event) => setPhone(event.target.value)} />
+                {invalidPhone && <p role="status" id="elder-phone-error" className="text-red-800">ఫోన్ నంబరులో 7 నుంచి 15 అంకెలు ఉండాలి. ఖాళీలు లేకుండా రాయండి. మొదట + గుర్తు పెట్టవచ్చు.</p>}
                 <label className="flex items-start gap-3"><input className="mt-1" type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
                   <span>తీవ్ర హెచ్చరికలు, నా పేరు, నేను ఇచ్చిన ఫోన్ నంబరును ఈ కుటుంబ సభ్యుడితో పంచుకోవడానికి అంగీకరిస్తున్నాను.</span>
                 </label>
-                <button type="button" className={primary} disabled={!consent || !name.trim() || Boolean(phone.trim() && !/^\+?\d{7,15}$/.test(phone.trim()))} onClick={confirmPairing}>జత చేయండి · Confirm pairing</button>
+                <button type="button" className={primary} disabled={!consent || !name.trim() || invalidPhone} onClick={confirmPairing}>జత చేయండి</button>
               </div>}
             </>}
           </fieldset>
         </section>}
 
         {credentials && <div className="space-y-5">
-          <p role="status" className="rounded-xl bg-teal-100 px-4 py-3 font-semibold text-teal-950">{elderView ? {
+          <p role="status" className={`status-pill ${connected ? 'safe' : 'caution'}`}>{elderView ? {
             unpaired: 'జత కాలేదు', connecting: 'కనెక్ట్ అవుతోంది…', connected: 'సర్వర్‌కు కనెక్ట్ అయింది',
             offline: 'మళ్లీ కనెక్ట్ అవుతోంది…', revoked: 'పరికరం జత ముగిసింది',
           }[state.connection] : connectionLabels[state.connection]}</p>
+          {state.connection === 'offline' && <p className="rounded-xl bg-amber-50 p-4 text-amber-950">
+            {elderView ? 'కుటుంబ హెచ్చరికల కనెక్షన్ తిరిగి వచ్చే వరకు తాజా స్థితి తెలియదు.'
+              : 'Live updates are paused. Any alerts shown below are from the last connection.'}
+          </p>}
           {state.connection === 'revoked' ? <section className={card}>
-            <p>The server no longer recognizes this pairing. This can happen after a restart or when either device unlinks.</p>
-            <button type="button" className={primary + ' mt-4'} onClick={forget}>Set up again · మళ్లీ జత చేయండి</button>
+            <p>{elderView ? 'సర్వర్ మళ్లీ ప్రారంభమైనప్పుడు లేదా జత తీసివేసినప్పుడు ఈ జత ముగుస్తుంది. కుటుంబ సభ్యుడిని కొత్త కోడ్ అడగండి.'
+              : 'The server no longer recognizes this pairing. After a restart or unlink, generate a new code and confirm it on the elder device.'}</p>
+            <button type="button" className={primary + ' mt-4'} onClick={forget}>{elderView ? 'మళ్లీ జత చేయండి' : 'Set up again'}</button>
           </section> : <>
             {isFamily && !paired && <section className={card + ' space-y-3'}>
               <h2 className="text-2xl font-bold">Pair your elder’s device</h2>
@@ -241,13 +255,16 @@ export function FamilyGuardian({ initialRole = 'family' }: { initialRole?: 'fami
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div><p className="text-sm font-semibold text-teal-800">{isFamily ? 'Your paired elder' : 'జత చేసిన కుటుంబ సభ్యుడు'}</p>
                   <h2 className="wrap-anywhere text-2xl font-bold">{isFamily ? snapshot.elder_name : snapshot.family_name}</h2></div>
-                <span className="rounded-full bg-slate-100 px-3 py-2 text-sm font-semibold">
+                <span className={`status-pill ${connected && snapshot.peer_online ? 'safe' : 'caution'}`}>
                   {elderView ? (!connected ? 'కనెక్షన్ స్థితి తెలియదు' : snapshot.peer_online ? 'కుటుంబ పరికరం ఆన్‌లైన్‌లో ఉంది' : 'కుటుంబ పరికరం ఆఫ్‌లైన్‌లో ఉంది')
                     : !connected ? 'Connection unknown' : snapshot.peer_online ? 'Device online' : 'Device offline'}
                 </span>
               </div>
               {isFamily ? <>
-                <p><strong>Protection</strong> · {connected ? protectionLabels[snapshot.protection] : 'Status unavailable'}</p>
+                <p className={`status-pill ${!connected || snapshot.protection === 'caution' || snapshot.protection === 'unavailable' ? 'caution' :
+                  snapshot.protection === 'critical' || snapshot.protection === 'warning' ? 'critical' : 'safe'}`}>
+                  <strong>Protection</strong> · {connected ? protectionLabels[snapshot.protection] : 'Status unavailable'}
+                </p>
                 {snapshot.phone ? <a className={secondary + ' inline-block'} href={`tel:${snapshot.phone}`}>Contact elder</a> :
                   <p>Use your usual way of contacting your elder. They have not shared a phone number here.</p>}
                 <button type="button" className={secondary + ' block'} aria-pressed={sound} onClick={() => {
@@ -259,13 +276,13 @@ export function FamilyGuardian({ initialRole = 'family' }: { initialRole?: 'fami
               <button type="button" disabled={busy}
                 className="block min-h-12 rounded-lg border border-red-700 px-4 text-red-900 disabled:opacity-50"
                 onClick={() => {
-                  if (!window.confirm('Unlink both devices? / రెండు పరికరాల జతను తొలగించాలా?')) return
+                  if (!window.confirm(elderView ? 'రెండు పరికరాల జతను తొలగించాలా?' : 'Unlink both devices?')) return
                   void run(async () => { await familyApi('unlink', undefined, credentials); forget() })
                 }}>{elderView ? 'జత తొలగించండి' : 'Unlink devices'}</button>
             </section>}
             {isFamily && paired && <section className="space-y-4" aria-labelledby="recent-alerts">
               {featured &&
-                <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-5 text-xl font-bold text-red-950">
+                <p role="alert" className="surface critical wrap-anywhere text-xl font-bold">
                   {alertLabels[featured.state]} · Check in with {featured.elder_name}
                 </p>}
               <h2 id="recent-alerts" className="text-2xl font-bold">Recent alerts</h2>
@@ -273,12 +290,13 @@ export function FamilyGuardian({ initialRole = 'family' }: { initialRole?: 'fami
               {alertList?.map((alert) => <article key={alert.id} className={card + ' space-y-3'}>
                 <div className="flex flex-wrap justify-between gap-2">
                   <h3 className="text-xl font-bold">{threatLabels[alert.category]}</h3>
-                  <span className="font-semibold text-red-800">{alertLabels[alert.state]}</span>
+                  <span className="status-pill critical">{alertLabels[alert.state]}</span>
                 </div>
                 <time dateTime={alert.timestamp} className="text-sm text-slate-700">{datetime(alert.timestamp)}</time>
                 <p>{alert.explanation}</p>
-                {alert.acknowledged_at ? <p className="font-medium text-teal-800">Acknowledged · {datetime(alert.acknowledged_at)}</p> :
-                  <button type="button" className={primary} disabled={!connected} onClick={() => link.acknowledge(alert)}>Acknowledge</button>}
+                {alert.acknowledged_at ? <p className="status-pill safe">Acknowledged · {datetime(alert.acknowledged_at)}</p> :
+                  <button type="button" className={primary} disabled={!connected || Boolean(state.acknowledging)}
+                    onClick={() => link.acknowledge(alert)}>{state.acknowledging === alert.id ? 'Confirming…' : 'Acknowledge'}</button>}
               </article>)}
             </section>}
           </>}

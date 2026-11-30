@@ -2,6 +2,8 @@ import { afterEach, expect, test, vi } from 'vitest'
 import type { AnalysisResult, requestAnalysis } from '../speech/analysisApi'
 import type { SpeechEvent, SpeechProvider } from '../speech/provider'
 import { GuardianSession } from './GuardianSession'
+import { guidance } from './guidance'
+import type { playTeluguWarning } from './warningAudio'
 import { recoveryMs, RiskMonitor, warningCooldownMs } from './riskState'
 import { TranscriptWindow, windowMs } from './transcriptWindow'
 
@@ -40,7 +42,7 @@ function result(action: AnalysisResult['recommended_action'], score = 0): Analys
   }
 }
 
-function setup() {
+function setup({ realWarningPlayer = false } = {}) {
   vi.useFakeTimers()
   const streams: { emit: (event: SpeechEvent) => void; start: ReturnType<typeof vi.fn>; abort: ReturnType<typeof vi.fn> }[] = []
   const provider: SpeechProvider = {
@@ -52,12 +54,12 @@ function setup() {
     }),
   }
   const analyze = vi.fn<typeof requestAnalysis>().mockResolvedValue(result('CONTINUE_LISTENING'))
-  const play = vi.fn<(signal: AbortSignal) => Promise<void>>().mockResolvedValue(undefined)
+  const play = vi.fn<typeof playTeluguWarning>().mockResolvedValue(undefined)
   const loadVoice = vi.fn().mockResolvedValue(null)
   const rescue = vi.fn<NonNullable<ConstructorParameters<typeof GuardianSession>[5]>>()
     .mockImplementation((_voice, signal) => play(signal))
   const notifyFamily = vi.fn()
-  const guardian = new GuardianSession(provider, vi.fn(), analyze, play, loadVoice, rescue, notifyFamily)
+  const guardian = new GuardianSession(provider, vi.fn(), analyze, realWarningPlayer ? undefined : play, loadVoice, rescue, notifyFamily)
   const finalize = (final: string, interim = '') => streams.at(-1)?.emit({ type: 'transcript', final, interim })
   return { guardian, streams, provider, analyze, play, finalize, loadVoice, rescue, notifyFamily }
 }
@@ -66,6 +68,40 @@ afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
+
+test.each(['te-IN', 'en-IN', 'hi-IN'] as const)(
+  'routes the selected %s warning to the matching voice and reports browser playback state', async (language) => {
+    const { guardian, analyze, finalize, streams } = setup({ realWarningPlayer: true })
+    class TestUtterance {
+      lang = ''
+      onstart?: () => void
+      onend?: () => void
+      onerror?: () => void
+      constructor(readonly text: string) {}
+    }
+    const speak = vi.fn<(utterance: TestUtterance) => void>()
+    const audio = vi.fn()
+    const synthesis = { getVoices: () => [{ lang: language }], speak, cancel: vi.fn() }
+    vi.stubGlobal('window', { speechSynthesis: synthesis })
+    vi.stubGlobal('SpeechSynthesisUtterance', TestUtterance)
+    vi.stubGlobal('Audio', audio)
+    analyze.mockResolvedValue({ ...result('SPOKEN_WARNING', 50), evidence_fragment_ids: [1] })
+    guardian.start(language)
+    finalize('If you disconnect this call, you will be arrested.')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(guardian.state).toMatchObject({ risk: 'WARNING', warningPlaying: false, warningFailed: false })
+    expect(speak).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ text: guidance[language].warning, lang: language }))
+    const utterance = speak.mock.calls[0][0]
+    utterance.onstart?.()
+    expect(guardian.state.warningPlaying).toBe(true)
+    utterance.onend?.()
+    await vi.advanceTimersByTimeAsync(350)
+    expect(guardian.state).toMatchObject({ warningPlaying: false, warningFailed: false })
+    expect(streams).toHaveLength(2)
+    expect(audio).not.toHaveBeenCalled()
+    guardian.stop()
+  },
+)
 
 test('starts the selected microphone once, shows interim text, and clears state on stop', async () => {
   const { guardian, streams, provider, analyze, finalize } = setup()
@@ -163,9 +199,11 @@ test('uses backend actions, holds de-escalation and respects the cooldown', () =
   expect(risk.state).toBe('CRITICAL')
   risk.assess('CONTINUE_LISTENING', 3 + recoveryMs)
   expect(risk.state).toBe('LISTENING')
-  expect(risk.assess('SPOKEN_WARNING', 4 + recoveryMs)).toBe(false)
+  expect(risk.assess('SPOKEN_WARNING', 4 + recoveryMs)).toBe(true)
+  expect(risk.canPlayWarning(4 + recoveryMs)).toBe(false)
   expect(risk.state).toBe('WARNING')
   expect(risk.assess('SPOKEN_WARNING', 1 + warningCooldownMs)).toBe(false)
+  expect(risk.canPlayWarning(1 + warningCooldownMs)).toBe(true)
   risk.assess('CONTINUE_LISTENING', 2 + warningCooldownMs)
   risk.assess('CONTINUE_LISTENING', 2 + warningCooldownMs + recoveryMs)
   expect(risk.assess('FAMILY_RESCUE', 3 + warningCooldownMs + recoveryMs)).toBe(true)
@@ -367,6 +405,31 @@ test('a fresh independent threat warns after the first episode expires', async (
   expect(play).toHaveBeenCalledTimes(3)
 })
 
+test('publishes distinct warning episodes during the audio cooldown without repeating an episode', async () => {
+  const { guardian, analyze, finalize, play, notifyFamily } = setup()
+  const warning = result('SPOKEN_WARNING', 50)
+  analyze.mockResolvedValueOnce({ ...warning, evidence_fragment_ids: [1] })
+    .mockResolvedValueOnce({ ...warning, evidence_fragment_ids: [2] })
+    .mockResolvedValueOnce({ ...warning, evidence_fragment_ids: [2, 3] })
+    .mockResolvedValueOnce({ ...warning, evidence_fragment_ids: [1, 4] })
+  guardian.start('en-IN')
+  finalize('If you disconnect, you will be arrested.')
+  await vi.advanceTimersByTimeAsync(350)
+  finalize('Your parcel contains illegal items. You will be arrested.')
+  await vi.advanceTimersByTimeAsync(0)
+  finalize('Your parcel contains illegal items. You will be arrested. The arrest warrant is ready.')
+  await vi.advanceTimersByTimeAsync(0)
+  finalize('Your parcel contains illegal items. You will be arrested. The arrest warrant is ready. Do not disconnect.')
+  await vi.advanceTimersByTimeAsync(0)
+  expect(play).toHaveBeenCalledOnce()
+  expect(notifyFamily).toHaveBeenCalledTimes(2)
+  const [first, second] = notifyFamily.mock.calls.map(([notice]) => notice)
+  expect(first.state).toBe('warning')
+  expect(second.state).toBe('warning')
+  expect(second.id).not.toBe(first.id)
+  guardian.stop()
+})
+
 test('manual help works without monitoring and exposes a saved name and caption', async () => {
   const { guardian, loadVoice, rescue, streams } = setup()
   const voice = { displayName: 'అబ్బాయి', message: 'అమ్మా, భయపడకు.', audio: new Blob(['voice']) }
@@ -382,6 +445,20 @@ test('manual help works without monitoring and exposes a saved name and caption'
   guardian.dismissRescue()
   expect(guardian.state.rescue).toBeNull()
   expect(streams).toHaveLength(0)
+})
+
+test.each(['en-IN', 'hi-IN'] as const)('manual help displays the %s fallback and keeps the stored recording when present', async (language) => {
+  const { guardian, loadVoice, rescue } = setup()
+  guardian.requestRescue(language)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(guardian.state.rescue?.message).toBe(guidance[language].fallback)
+  guardian.dismissRescue()
+  const voice = { displayName: 'Family', message: 'అమ్మా, ఫోన్ పెట్టేయి.', audio: new Blob(['voice']) }
+  loadVoice.mockResolvedValueOnce(voice)
+  guardian.requestRescue(language)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(guardian.state.rescue?.message).toBe(voice.message)
+  expect(rescue).toHaveBeenLastCalledWith(voice, expect.any(AbortSignal), expect.any(Function), true)
 })
 
 test('critical rescue opens once per episode and a benign result never opens rescue', async () => {
@@ -408,7 +485,10 @@ test('critical rescue opens once per episode and a benign result never opens res
 test('manual rescue takes over a warning and dismissal resumes without audio overlap', async () => {
   const { guardian, analyze, finalize, rescue, play, streams } = setup()
   analyze.mockResolvedValue({ ...result('SPOKEN_WARNING', 50), evidence_fragment_ids: [1] })
-  play.mockImplementation(() => new Promise(() => {}))
+  play.mockImplementation((_signal, onPlaying) => {
+    onPlaying?.(true)
+    return new Promise(() => {})
+  })
   guardian.start('en-IN')
   finalize('You are under arrest.')
   await vi.advanceTimersByTimeAsync(0)

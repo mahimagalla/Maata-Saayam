@@ -4,7 +4,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from app.main import app
-from app.scam.engine import ScoringPolicy, analyze
+from app.scam.engine import ScoringPolicy, TranscriptFragment, analyze
 from app.scam.normalization import normalize
 
 
@@ -146,6 +146,61 @@ def test_analysis_endpoint_validates_input_and_does_not_cache():
             assert response.headers["Cache-Control"] == "no-store"
             assert response.json() == analyze(payload["transcript"]).model_dump()
             assert (await client.post("/api/analyze", json={**payload, "language": "fr"})).status_code == 422
-            assert (await client.post("/api/analyze", json={**payload, "transcript": "a" * 20_001})).status_code == 422
+            rejected = await client.post("/api/analyze", json={**payload, "transcript": "a" * 20_001})
+            assert rejected.status_code == 422
+            assert rejected.json() == {"detail": "invalid_request"}
+            assert rejected.headers["Cache-Control"] == "no-store"
 
     asyncio.run(request())
+def test_hindi_disconnect_threat_preserves_original_evidence_across_fragments():
+    first = "अगर आप यह कॉल काटेंगे,"
+    second = "तो आपको गिरफ्तार कर लिया जाएगा।"
+    fragments = (
+        TranscriptFragment(id=1, text=first, finalized_at_ms=1000),
+        TranscriptFragment(id=2, text=second, finalized_at_ms=2000),
+    )
+    transcript = f"{first}\n{second}"
+    assert analyze(f"{first} {second}").recommended_action == "SPOKEN_WARNING"
+    result = analyze("", fragments=fragments)
+    assert result.risk_score == 50
+    assert result.recommended_action == "SPOKEN_WARNING"
+    assert result.evidence_fragment_ids == [1, 2]
+    assert {signal.category for signal in result.detected_signals} == {"coercion", "legal_threat"}
+    assert first + "\n" + second[:-1] in result.evidence
+    for signal in result.detected_signals:
+        assert signal.evidence == transcript[signal.start:signal.end]
+
+
+def test_hindi_and_code_mixed_pressure_use_existing_escalation():
+    examples = [
+        ("आपको गिरफ़्तार कर लिया जाएगा।", "SPOKEN_WARNING", {"legal_threat"}),
+        ("अगर आप call disconnect करेंगे तो आपको arrest कर देंगे।", "SPOKEN_WARNING", {"legal_threat", "coercion"}),
+        ("अपना OTP मुझे share कर दीजिए।", "SHOW_CAUTION", {"credential_theft"}),
+        ("क्या आप अपना OTP मुझे बता सकते हैं?", "SHOW_CAUTION", {"credential_theft"}),
+        ("मैं पुलिस से बोल रहा हूँ। आप डिजिटल arrest में हैं। अपने पैसे इसी safe account में transfer कर दीजिए। परिवार को यह बात मत बताना। कॉल disconnect मत करना।",
+         "FAMILY_RESCUE", {"authority_impersonation", "legal_threat", "financial_manipulation", "secrecy_isolation", "coercion"}),
+        ("आपको गिरफ्तार कर लेंगे। तुरंत पैसे ट्रांसफर करो।",
+         "SPOKEN_WARNING", {"legal_threat", "financial_manipulation"}),
+    ]
+    for transcript, action, categories in examples:
+        result = analyze(transcript)
+        assert result.recommended_action == action, (transcript, result)
+        assert {signal.category for signal in result.detected_signals} == categories
+        assert all(signal.evidence == transcript[signal.start:signal.end] for signal in result.detected_signals)
+
+
+def test_benign_hindi_police_arrest_and_otp_conversations():
+    for transcript in (
+        "मेरे भाई पुलिस में काम करते हैं। पुलिस ने चोर को गिरफ्तार किया।",
+        "मैं पुलिस अधिकारी हूँ। मेरे बच्चे स्कूल में हैं।",
+        "अपना ओटीपी किसी को मत बताना।",
+        "क्या मुझे अपना OTP share करना चाहिए?",
+        "आपको गिरफ्तार नहीं किया जाएगा।",
+        "उसने कहा कि अगर आप यह कॉल काटेंगे, तो आपको गिरफ्तार कर लिया जाएगा।",
+        "उदाहरण है “अगर आप यह कॉल काटेंगे, तो आपको गिरफ्तार कर लिया जाएगा।”",
+        "अगर आप यह कॉल काटेंगे, तो मैं फिर फोन करूंगा।",
+        "अभी पैसे भेजो, स्कूल की फीस भरनी है।",
+    ):
+        result = analyze(transcript)
+        assert result.recommended_action == "CONTINUE_LISTENING", (transcript, result)
+        assert not result.detected_signals, (transcript, result)

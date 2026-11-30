@@ -92,3 +92,13 @@ Call audio and transcripts remain transient and excluded from logs. Incident rep
 Live Guardian remembers the strongest fresh suspicious result using a level and a bounded list of structured reason codes. At equal severity the latest result supplies the reasons. Specific labels such as CBI, digital arrest and a safe account require a matching category and corroborating text in its original matched evidence. Only the reason codes survive deliberate microphone stop. Recognition interruption, page navigation and reload discard the summary. Dismissing recovery or starting a fresh session clears it. There are no recovery endpoints or family messages.
 
 If family rescue is playing at deliberate stop, the microphone and analysis stop immediately while that local audio continues. The rescue panel remains until the elder dismisses it. Recovery guidance plays only on request and uses Telugu browser synthesis with a bundled synthesized WAV fallback. Its fixed wording never contains session content. Reporting uses explicit dialer and official portal links as documented in the README.
+
+## Phase 8 product hardening
+
+Live Guardian distinguishes microphone permission, capture activity and recognition status. The browser adapter reports audio end, suppresses unchanged cumulative results, and keeps finalized text when an empty or shorter event arrives. Duplicate events do not reset the silence timer. Browser termination or errors stop the session and require the elder to restart explicitly. The brief pause for local warning audio remains part of an active, consented monitoring session.
+
+FamilyLink requires a server snapshot within ten seconds of connecting and continues checking heartbeats after authentication. Acknowledgement stays pending until a server snapshot confirms it. The client allows a retry after a timeout or disconnection and does not automatically replay acknowledgements. Older snapshots are labeled as stale while offline. Existing authentication, alert payloads, and storage boundaries are unchanged.
+
+Invalid API requests return a generic, non-cacheable validation response without echoing submitted text or pairing fields.
+
+The six screens share local design tokens and navigation components. Noto Sans Telugu is served from the same origin with its font license. The microphone graphic follows the browser's audio capture events. The landing page shows locally saved pairing status and links to the live connection view. The recording timer is display-only and follows the existing recording lifecycle.

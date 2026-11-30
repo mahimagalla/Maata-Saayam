@@ -16,12 +16,13 @@ export type LinkState = {
   connection: 'unpaired' | 'connecting' | 'connected' | 'offline' | 'revoked';
   snapshot: Snapshot | null;
   pending: number;
+  acknowledging: string | null;
   error: string;
 }
 type ServerEvent = Snapshot | { type: 'pong' } | { type: 'error'; code: string }
 
 const storageKey = 'maata-saayam.family-device.v1'
-const initial: LinkState = { connection: 'unpaired', snapshot: null, pending: 0, error: '' }
+const initial: LinkState = { connection: 'unpaired', snapshot: null, pending: 0, acknowledging: null, error: '' }
 const priority = { warning: 0, critical: 1, rescue: 2 }
 
 export function readCredentials(): Credentials | null {
@@ -63,6 +64,8 @@ export class FamilyLink {
   private credentials?: Credentials
   private retry?: ReturnType<typeof setTimeout>
   private heartbeat?: ReturnType<typeof setInterval>
+  private readyDeadline?: ReturnType<typeof setTimeout>
+  private ackDeadline?: ReturnType<typeof setTimeout>
   private attempts = 0
   private heardAt = 0
   private protection?: Protection
@@ -84,6 +87,8 @@ export class FamilyLink {
     this.attempts = 0
     clearTimeout(this.retry)
     clearInterval(this.heartbeat)
+    clearTimeout(this.readyDeadline)
+    clearTimeout(this.ackDeadline)
     const socket = this.socket
     this.socket = undefined
     socket?.close()
@@ -106,7 +111,10 @@ export class FamilyLink {
   }
 
   acknowledge(alert: FamilyAlert) {
-    if (this.credentials?.role === 'family' && this.state.connection === 'connected') {
+    if (this.credentials?.role === 'family' && this.state.connection === 'connected' &&
+        !this.state.acknowledging && !alert.acknowledged_at && this.socket?.readyState === 1) {
+      this.update({ acknowledging: alert.id, error: '' })
+      this.ackDeadline = setTimeout(() => this.update({ acknowledging: null, error: 'ack_unconfirmed' }), 8_000)
       this.send({ type: 'ack', id: alert.id, state: alert.state })
     }
   }
@@ -133,6 +141,7 @@ export class FamilyLink {
     let socket: WebSocket
     try { socket = this.openSocket() } catch { this.retryLater(); return }
     this.socket = socket
+    this.readyDeadline = setTimeout(() => socket.close(), 10_000)
     this.heardAt = Date.now()
     socket.onopen = () => {
       if (socket === this.socket) this.send({ type: 'auth', token: credentials.token })
@@ -143,17 +152,23 @@ export class FamilyLink {
       try { message = JSON.parse(event.data) } catch { return }
       this.heardAt = Date.now()
       if (message.type === 'error') {
-        this.update({ error: message.code })
+        clearTimeout(this.ackDeadline)
+        this.update({ error: message.code, acknowledging: null })
         return
       }
       if (message.type !== 'snapshot') return
+      clearTimeout(this.readyDeadline)
       const reconnected = this.state.connection !== 'connected'
       for (const alert of message.alerts) {
         const pending = this.outbox.get(alert.id)
         if (pending && priority[alert.state] >= priority[pending.state]) this.outbox.delete(alert.id)
       }
       this.attempts = 0
-      this.update({ snapshot: message, connection: 'connected', error: '', pending: this.outbox.size })
+      const acknowledged = message.alerts.some((alert) =>
+        alert.id === this.state.acknowledging && alert.acknowledged_at)
+      if (acknowledged) clearTimeout(this.ackDeadline)
+      this.update({ snapshot: message, connection: 'connected', error: '', pending: this.outbox.size,
+        acknowledging: acknowledged ? null : this.state.acknowledging })
       if (reconnected && credentials.role === 'elder') {
         if (this.protection) this.send({ type: 'status', protection: this.protection })
         for (const alert of this.outbox.values()) this.send({ type: 'publish', ...alert })
@@ -163,6 +178,9 @@ export class FamilyLink {
       if (socket !== this.socket) return
       this.socket = undefined
       clearInterval(this.heartbeat)
+      clearTimeout(this.readyDeadline)
+      clearTimeout(this.ackDeadline)
+      if (this.state.acknowledging) this.update({ acknowledging: null, error: 'ack_unconfirmed' })
       if (event.code === 4401) {
         this.credentials = undefined
         this.outbox.clear()

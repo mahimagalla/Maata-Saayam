@@ -9,6 +9,7 @@ export async function playFamilyRescue(
   signal: AbortSignal,
   fallback: () => void,
   ring: boolean,
+  playFallback = () => playAudio('/audio/family-rescue-fallback.wav', signal),
 ) {
   if (signal.aborted) return
   if (ring) {
@@ -30,7 +31,7 @@ export async function playFamilyRescue(
       fallback()
     }
   }
-  await playAudio('/audio/family-rescue-fallback.wav', signal)
+  await playFallback()
 }
 
 export async function playVoiceClip(clip: Blob, signal: AbortSignal) {

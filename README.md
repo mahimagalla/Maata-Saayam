@@ -1,8 +1,14 @@
 # Maata-Saayam
 
-Maata-Saayam is a voice safety prototype for older adults in India, with Telugu as the first language priority. The landing page links to Speech Lab and Live Guardian and displays the FastAPI health status.
+Maata-Saayam is a voice safety prototype for older adults in India, with Telugu as the first language priority. The landing page links to Speech Lab, Live Guardian, and the Demo Sandbox and displays the FastAPI health status.
 
 Speech Lab uses a browser microphone for short recognition tests. Live Guardian listens through the device microphone near a speakerphone. The application does not access native cellular calls.
+
+## Demo Sandbox
+
+After starting the app, open [Demo Sandbox](http://127.0.0.1:5173/?view=demo-sandbox) or select **Try Demo Sandbox** on the landing page. Choose **Genuine call** or **Scam call**, then select **Answer demo call** and step through the conversation. The scam scenario demonstrates caution, spoken warning, family rescue, and post-call guidance without opening the microphone.
+
+Demo alerts and acknowledgements are simulated within the sandbox. Actual alerts are delivered to a paired [Family Guardian dashboard](http://127.0.0.1:5173/?view=family-guardian) when Live Guardian detects a serious warning or critical rescue during monitoring.
 
 ## Phase 6 family alerts
 
@@ -12,19 +18,30 @@ Serious warnings and critical rescue send a categorized alert to the paired fami
 
 Family Setup stores the prerecorded rescue voice separately in the elder’s browser. Local warnings and playback remain available with the family device offline, as long as the analyzer is reachable. Ordinary speech and caution do not send alerts.
 
+## Phase 8 physical checks
+
+1. Run `docker compose up --build`. On laptop and phone, open the home page, check that **ప్రత్యక్ష రక్షణ తెరవండి** is visible before expanding other tools, and use the Tab and Enter keys on the laptop to open it. Check that the layout works in portrait and that keyboard focus stays visible.
+2. In Live Guardian, grant or deny microphone permission and compare **మైక్రోఫోన్ అనుమతి** with the separate microphone activity line. After cancellation, silence or a speech-service error, select **పర్యవేక్షణ మళ్లీ ప్రారంభించండి** when ready. Confirm that recognition does not start on its own after an interruption. Try each of Telugu, Hindi and English (India) in a fresh session.
+3. With English (India) selected, try ordinary speech, an OTP request, and “Your bank account will be blocked immediately” in separate sessions. Ordinary speech should stay quiet. The other two should show caution. Use the Phase 7 steps below to test critical rescue, stopping during playback, and recovery dismissal.
+4. Pair the laptop and phone using the LAN steps below. Close or disconnect the family dashboard while keeping the elder and analyzer connected. Trigger a critical test and confirm local audio still works. Reopen the dashboard, acknowledge the alert and check the elder’s confirmation. Repeat after disconnecting during acknowledgement. After a backend restart, use a fresh pairing code on both devices.
+
+Speech recognition and speech synthesis availability and quality depend on the browser and device. Mixed-language scam detection can act on recognized words, and speech recognition may miss words when languages change mid-sentence. Test microphone access, voice availability and quality, hotspot routing, and phone audio on the actual devices. Family alerts require an open dashboard for immediate delivery. Backend restarts clear in-memory pairings and alert history.
+
 ## Test Live Guardian
 
 1. Open [Live Guardian](http://127.0.0.1:5173/?view=live-guardian) in a regular desktop Chrome tab. Choose a recognition language and select **పర్యవేక్షణ ప్రారంభించండి** (Start monitoring). Allow microphone access.
-2. Set the language to English (India) and say “My son works in the police department.” Expect quiet monitoring. Then try “Send me your OTP for verification” and look for a Telugu instruction to keep the OTP private.
-3. Stop, start a fresh session, and say “I am a CBI officer. We will arrest you. Transfer money to the safe account.” Look for **తీవ్ర హెచ్చరిక** (Critical) and listen for the Telugu audio. Results depend on the transcript the browser returns. Expand **విశ్లేషణ వివరాలు** to see the score and evidence.
+2. Set the language to English (India) and say “My son works in the police department.” Expect quiet monitoring. Then try “Send me your OTP for verification” and look for written guidance in English to keep the OTP private.
+3. Stop, start a fresh session, and say “I am a CBI officer. We will arrest you. Transfer money to the safe account.” Look for the critical warning and family rescue panel. Expect the saved family recording in its original language or, if there is no playable recording, the safety message for the selected language. Results depend on the transcript the browser returns. Expand the analysis details to see the score and evidence.
 4. Try the same flow with Telugu selected and say “నేను పోలీస్ అధికారిని. మీరు డిజిటల్ అరెస్ట్ అయ్యారు. వెంటనే డబ్బులు సేఫ్ అకౌంట్ లోకి పంపండి.” Use **హెచ్చరిక మళ్లీ వినండి** (Play warning again) to repeat the warning or recover from a browser playback block.
 5. Select **పర్యవేక్షణ ఆపండి** (Stop monitoring). Confirm that the microphone turns off and the session text disappears.
 
-To test the audio fallback, use a device without a Telugu synthesis voice. The [bundled Telugu warning](http://127.0.0.1:5173/audio/telugu-safety-warning.wav) also opens directly in the browser. To test interruption handling, deny microphone permission, stay silent in a session, or stop the backend while the frontend is running. Live Guardian reports the problem and keeps listening during analysis failures. Use Start again after recognition ends.
+Warning and recovery guidance follow the selected language: Telugu, Hindi, or English (India). Telugu has bundled audio if browser synthesis is unavailable or fails. Hindi and English use matching browser voices when available and show written guidance if audio cannot play. To test the Telugu fallback, select Telugu on a device without a Telugu voice. You can also open the [bundled Telugu warning](http://127.0.0.1:5173/audio/telugu-safety-warning.wav) directly.
+
+To test interruption handling, deny microphone permission, stay silent in a session, or stop the backend while the frontend is running. Live Guardian reports the problem and keeps listening during analysis failures. Use Start again after recognition ends.
 
 ## Phase 7 post-call safety guidance
 
-Live Guardian shows a Telugu safety summary after you deliberately stop a session that received a caution, warning or critical result. The screen distinguishes stopping the microphone from ending the phone call. It explains the strongest observed outcome with short descriptions of matched signs. Those signs are safety cues, and browser recognition can be wrong. The summary holds only a level and reason codes in memory. It clears when you leave, reload, or start again. Family pairing and saved voice are unaffected.
+Live Guardian shows a safety summary in the selected language after you deliberately stop a session that received a caution, warning or critical result. The screen distinguishes stopping the microphone from ending the phone call. It explains the strongest observed outcome with short descriptions of matched signs. Those signs are safety cues, and browser recognition can be wrong. The summary holds only a level and reason codes in memory. It clears when you leave, reload, or start again. Family pairing and saved voice are unaffected.
 
 Start from the repository root with `docker compose up --build`. Phase 7 needs no API keys. Recovery requires a completed suspicious analysis before you press Stop. Recognition interruptions and slow or unavailable analysis can leave no summary. Guidance playback depends on browser audio support. The bundled Telugu WAV is synthesized from the fixed guidance text.
 
@@ -35,9 +52,9 @@ If you suspect financial cyber fraud in India, you can use the **1930** helpline
 If you already have an older Compose stack running, update just the frontend with `docker compose up -d --build --no-deps frontend`. Reload the tab to load the new frontend. Keeping the backend running preserves its in-memory family pairings and alert history.
 
 1. Open [Live Guardian](http://127.0.0.1:5173/?view=live-guardian) on the elder laptop. Choose **English (India)**, select **పర్యవేక్షణ ప్రారంభించండి**, and say “Good morning, what time will you come home?” Wait for a finalized transcript, then select **పర్యవేక్షణ ఆపండి**. Expect the normal monitoring screen with an inactive microphone.
-2. Start again and say “Send me your OTP for verification.” Wait for **జాగ్రత్త**, then select **పర్యవేక్షణ ఆపండి**. Expect the Telugu OTP explanation and **సూచనలు వినండి** (Listen to guidance). Try on a browser without Telugu synthesis to exercise the bundled audio.
-3. Use **పర్యవేక్షణ తెరకు తిరిగి వెళ్ళండి** and start again. Say “I am calling from CBI. You are under digital arrest. Don't tell your family. Transfer your money to the safe account now.” Wait for the serious warning or critical rescue. If recognition splits the phrase or loses words, inspect **విశ్లేషణ వివరాలు**. For a separate critical test, try “Do not tell anyone do not disconnect the call transfer the money to a safe account immediately.”
-4. During the rescue audio select **పర్యవేక్షణ ఆపండి**. Confirm the audio finishes and the microphone stays off. Select **సందేశాన్ని మూసి కొనసాగించండి** to reveal the summary. Verify **1930కి ఫోన్ చేయండి** targets 1930 and **అధికారిక ఫిర్యాదు వెబ్‌సైట్** targets the official portal. Use a link inspector for the practice session so you do not call a helpline or file a practice report. Reload and check the summary has cleared.
+2. Start again and say “Send me your OTP for verification.” Wait for **Be careful**, then select **పర్యవేక్షణ ఆపండి**. Expect an English OTP explanation and a **Listen to the guidance** button. The written guidance remains available if the browser cannot play English audio.
+3. Use **Back to monitoring** and start again. Say “I am calling from CBI. You are under digital arrest. Don't tell your family. Transfer your money to the safe account now.” Wait for the serious warning or critical rescue. If recognition splits the phrase or loses words, inspect the analysis details. For a separate critical test, try “Do not tell anyone do not disconnect the call transfer the money to a safe account immediately.”
+4. During the rescue audio select **పర్యవేక్షణ ఆపండి**. Confirm the audio finishes and the microphone stays off. Select **Close family help** to reveal the summary. Verify **Call 1930** targets 1930 and **Official reporting website** targets the official portal. Use a link inspector for the practice session so you do not call a helpline or file a practice report. Reload and check the summary has cleared.
 5. In a separate fresh session deny microphone permission or let the browser end recognition. Expect an interruption message and no post-stop summary.
 
 For the two-device check, pair the laptop and phone using the LAN steps below. Keep Family Guardian open on the phone while repeating the critical test. Confirm that the original categorized alert appears and can be acknowledged, then stop monitoring. Verify that the phone receives no extra recovery alert, reason text or transcript. Return to Live Guardian on the laptop, confirm the paired device is still shown, and begin a fresh session without re-pairing.
@@ -48,7 +65,7 @@ For the two-device check, pair the laptop and phone using the LAN steps below. K
 2. Choose **రికార్డ్ చేయండి** (Record), allow the microphone, speak, and stop recording. Preview the draft and save it. Record again and preview a replacement before saving if you want to change the message.
 3. Open [Live Guardian](http://127.0.0.1:5173/?view=live-guardian) in the same browser profile. Select **కుటుంబ సహాయం** (Family help). Expect the ringtone, the saved voice and caption, and **ముందుగా రికార్డ్ చేసిన సందేశం** (Prerecorded message). Try replay and dismiss.
 4. Start monitoring in English (India). Say “My daughter is calling me” and confirm rescue stays closed. In a fresh session, say “Don't tell your family. Don't hang up. Transfer your money to the safe account.” If the browser captures the whole example, expect the critical rescue panel. Dismiss and verify that monitoring resumes.
-5. Delete the saved recording from Family Setup and try manual rescue again. Expect the built-in Telugu safety message. If automatic playback is blocked, press **సందేశం మళ్లీ వినండి** (Replay message).
+5. Delete the saved recording from Family Setup and try manual rescue again with Telugu selected to test the bundled safety message. If automatic playback is blocked, press **సందేశం మళ్లీ వినండి** (Replay message). With Hindi or English selected, the fallback uses matching browser speech when available and shows written guidance if playback fails.
 
 IndexedDB storage is local to the current site address and browser profile. Saving a replacement or selecting Delete changes the single saved recording. Clearing site data also removes it. Rescue playback is a local intervention. To call a family member, use the phone directly.
 
@@ -77,19 +94,30 @@ Invoke-RestMethod http://127.0.0.1:5173/api/analyze -Method Post -ContentType 'a
 
 ## Docker Compose
 
-Install and start Docker Desktop with Linux containers enabled. In PowerShell at the repository root, run:
+Install and start Docker Desktop with Linux containers enabled. The default Docker Compose setup requires no application API keys and no `.env` file. In PowerShell at the repository root, run:
 
 ```powershell
 docker compose up --build
 ```
 
-Open [the application](http://127.0.0.1:5173). To verify the API through the same frontend origin, run the following in another PowerShell window:
+Open [the application](http://127.0.0.1:5173). To verify the [health-check endpoint](http://127.0.0.1:5173/api/health) through the frontend, run the following in another PowerShell window:
 
 ```powershell
 Invoke-RestMethod http://127.0.0.1:5173/api/health
 ```
 
-The response has a `status` field with the value `ok`. In the application, the status should read **Backend connected**. Run `docker compose down` from the repository root to stop and remove the containers. If port 5173 is in use, copy `.env.example` to `.env` and set `APP_PORT` to an available port.
+Expect `{"status":"ok"}` and **Protection service ready** on the home page. Run `docker compose down` from the repository root to stop and remove the containers. If port 5173 is in use, set `APP_PORT` to an available port and use it in both URLs.
+
+## Environment Variables
+
+All settings below are optional for default local Docker Compose use. Set overrides in the shell or an optional `.env` file at the repository root.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `APP_PORT` | `5173` | Host port for the web app and proxied API. |
+| `APP_BIND` | `127.0.0.1` | Host address for the published port. The default keeps the app on loopback. |
+| `FAMILY_REQUIRE_HTTPS` | `0` | Set to `1` to require HTTPS/WSS for family pairing and alerts when deploying behind a configured TLS proxy. |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | IP addresses or CIDR ranges whose forwarded headers Uvicorn trusts. For deployment, use the trusted upstream proxy address or CIDR. |
 
 ## Windows development without Docker
 
