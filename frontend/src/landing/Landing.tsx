@@ -7,7 +7,7 @@ import './landing.css'
 const protection = '?view=live-guardian'
 const help = '?view=live-guardian#family-help'
 const elderPairing = '?view=family-guardian&device=elder'
-const sections = [['#elder', 'How it works'], ['#live-guardian', 'Live Guardian'], ['#family', 'Family connection'], ['#trust-safety', 'Trust & safety']]
+const sections = [['#elder', 'How it works'], [protection, 'Live Guardian'], ['#family', 'Family connection'], ['#trust-safety', 'Trust & safety']]
 
 const stages = [
   { icon: 'mic', title: 'రక్షణ ప్రారంభించండి', text: 'Put the call on speakerphone and allow this device’s microphone when you start monitoring.' },
